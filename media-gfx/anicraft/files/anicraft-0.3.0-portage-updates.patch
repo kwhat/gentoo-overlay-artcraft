@@ -1,0 +1,182 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -141,7 +141,6 @@
+ # The live control port and the tools it serves (ADR 0104): the same dispatcher as the
+ # headless MCP server, so live and headless never drift.
+ anicraft-cli = { path = "crates/cli" }
+-craft-update = { git = "https://github.com/storytold/craft-libs", rev = "6ac2a6a34ae83fc0f0bfb25a569ba6388b72266a" }
+
+ eframe = { workspace = true, features = ["links"] }
+ rfd.workspace = true
+--- a/crates/cli/src/control.rs
++++ b/crates/cli/src/control.rs
+@@ -565,7 +565,7 @@
+             let hello = self.round_trip(token, "hello", json!({}))?;
+             if hello.get("protocol").and_then(Value::as_u64).unwrap_or(0) < 2 {
+                 self.conn = None;
+-                return Err(BridgeError::NotRunning("The AniCraft window that is open is an older version, which can't keep an assistant inside its automation roots. Update AniCraft (Help > Check for Updates), start it again, then try again.".into()));
++                return Err(BridgeError::NotRunning("The AniCraft window that is open is an older version, which can't keep an assistant inside its automation roots. Update AniCraft through your package manager, start it again, then try again.".into()));
+             }
+             if let Some(c) = self.conn.as_mut() {
+                 c.applies_roots = true;
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -382,8 +382,6 @@
+ }
+
+ pub struct App {
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub(crate) updates: crate::updates::Updates,
+     /// The live control port, with `--control` (ADR 0104).
+     #[cfg(not(target_arch = "wasm32"))]
+     pub(crate) remote: Option<crate::remote::Remote>,
+@@ -771,12 +769,6 @@
+ pub const VIEW_UNBOUND: &[&str] = &["view.panel.align", "view.panel.layer_depth", "view.panel.motion_editor"];
+
+ impl App {
+-    /// Show the last update's result once the native window begins drawing.
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub fn show_update_outcome_on_start(&mut self) {
+-        self.updates.startup();
+-    }
+-
+     pub fn new(cc: &eframe::CreationContext<'_>, session: Session, shot: Option<PathBuf>) -> App {
+         #[cfg_attr(not(gpu_stage), allow(unused_mut))]
+         let mut app = App::with_context(&cc.egui_ctx, session, shot);
+@@ -826,8 +818,6 @@
+         // The editor draws as Animate does: merge drawing, until Object Drawing (J) is switched on.
+         session.style.object_drawing = false;
+         let mut app = App {
+-            #[cfg(not(target_arch = "wasm32"))]
+-            updates: Default::default(),
+             #[cfg(not(target_arch = "wasm32"))]
+             remote: None,
+             s: session,
+@@ -1634,8 +1624,6 @@
+                 let last = self.s.doc.scenes.len().saturating_sub(1);
+                 self.run("scene.select", json!({"scene": last}));
+             }
+-            #[cfg(not(target_arch = "wasm32"))]
+-            Some("updates") => self.updates.request(),
+             Some("files") => self.show_files = true,
+             Some("tabs") => crate::tabs::sample(self),
+             Some("start") => {
+@@ -4832,10 +4820,6 @@
+         let clean = self.allow_close || self.shot.is_some();
+         crate::tabs::finish_all(self, clean);
+         #[cfg(not(target_arch = "wasm32"))]
+-        if crate::platform::stable_services_allowed() {
+-            self.updates.finish();
+-        }
+-        #[cfg(not(target_arch = "wasm32"))]
+         crate::remote::finish(self);
+         // Last, and once: macOS has no code path after `run_native`, so a clean quit is finished
+         // here. Elsewhere `main`'s return path calls the same hook, which by then is a no-op.
+@@ -4898,13 +4882,6 @@
+     /// One frame of the whole interface. Needs no window, so tests run it headless.
+     pub fn frame(&mut self, ui: &mut egui::Ui) {
+         let ctx = ui.ctx().clone();
+-        #[cfg(not(target_arch = "wasm32"))]
+-        {
+-            let safe = crate::updates::safe_to_install(self);
+-            if self.updates.show(&ctx, safe) {
+-                return;
+-            }
+-        }
+         self.handle_screenshot(&ctx);
+         // Brush strokes whose outlines are traced go into the document, before this frame's
+         // input can edit it (ADR 0129).
+--- a/src/context_help.rs
++++ b/src/context_help.rs
+@@ -81,7 +81,6 @@
+     AudioKeys,
+     LipSync,
+     Recover,
+-    Updates,
+     ManageWorkspaces,
+     SaveAsCommand,
+     ManageSavedCommands,
+@@ -90,7 +89,7 @@
+ }
+
+ impl Dialog {
+-    pub const ALL: [Dialog; 31] = [
++    pub const ALL: [Dialog; 30] = [
+         Dialog::Preferences,
+         Dialog::Shortcuts,
+         Dialog::Licenses,
+@@ -116,7 +115,6 @@
+         Dialog::AudioKeys,
+         Dialog::LipSync,
+         Dialog::Recover,
+-        Dialog::Updates,
+         Dialog::ManageWorkspaces,
+         Dialog::SaveAsCommand,
+         Dialog::ManageSavedCommands,
+@@ -152,7 +150,7 @@
+             Dialog::ManageWorkspaces => "manage_workspaces",
+             Dialog::SaveAsCommand => "save_as_command",
+             Dialog::ManageSavedCommands => "manage_saved_commands",
+-            Dialog::Updates | Dialog::PluginSettings | Dialog::AudioKeys | Dialog::LipSync | Dialog::Palette | Dialog::CloseUnsaved => return None,
++            Dialog::PluginSettings | Dialog::AudioKeys | Dialog::LipSync | Dialog::Palette | Dialog::CloseUnsaved => return None,
+         })
+     }
+
+@@ -183,7 +181,6 @@
+             Dialog::AudioKeys => "images-and-sound.md#convert-audio-to-keyframes",
+             Dialog::LipSync => "images-and-sound.md#auto-lip-sync",
+             Dialog::Recover => "getting-started.md#autosave-and-crash-recovery",
+-            Dialog::Updates => "getting-started.md#install-anicraft",
+             Dialog::ManageWorkspaces => "workspace.md#workspaces",
+             Dialog::SaveAsCommand => "saved-commands.md#saving-steps-as-a-command",
+             Dialog::ManageSavedCommands => "saved-commands.md#managing-saved-commands",
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -65,8 +65,6 @@
+ mod launch_profile;
+ mod library;
+ mod menus;
+-#[cfg(not(target_arch = "wasm32"))]
+-mod updates;
+ mod mixed;
+ mod motion_editor;
+ mod movie_explorer;
+@@ -246,9 +244,6 @@
+             if let Some(s) = a.shot.as_mut() {
+                 s.width = look.shot_width;
+             }
+-            if a.shot.is_none() && platform::stable_services_allowed() {
+-                a.show_update_outcome_on_start();
+-            }
+             // No document to open: the start screen, unless it was switched off (ADR 0059).
+             if starting_fresh && a.prefs.start_screen {
+                 start::open(&mut a);
+@@ -486,16 +481,6 @@
+ #[cfg(not(target_arch = "wasm32"))]
+ fn main() -> eframe::Result {
+     let Some(arguments) = prepare_launch() else { return Ok(()) };
+-    // Nightly has no updater: the Launcher owns its version (`docs/nightly-release-preparation.md`).
+-    if platform::stable_services_allowed()
+-        && let Some(result) = updates::finish_helper()
+-    {
+-        let failed = result.is_err();
+-        if let Err(error) = result {
+-            eprintln!("Update failed: {error}");
+-        }
+-        std::process::exit(i32::from(failed));
+-    }
+     // A file name that is not Unicode cannot be opened; it is said rather than dropped silently
+     // (the launcher's arguments themselves were read as bytes in `prepare_launch`).
+     let mut words = Vec::with_capacity(arguments.len());
+--- a/src/menus.rs
++++ b/src/menus.rs
+@@ -820,9 +820,6 @@
+             }
+             ui.separator();
+             #[cfg(not(target_arch = "wasm32"))]
+-            if ui_item(ui, tr!("Check for Updates…"), "", None) {
+-                app.updates.check(ui.ctx());
+-            }
+             if ui_item(ui, tr!("Command Palette…"), "Ctrl+K", None) {
+                 app.palette = Some(crate::dialogs::Palette::default());
+             }

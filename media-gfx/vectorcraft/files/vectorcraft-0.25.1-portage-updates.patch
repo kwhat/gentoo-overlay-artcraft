@@ -1,0 +1,256 @@
+--- a/apps/vectorcraft/Cargo.toml
++++ b/apps/vectorcraft/Cargo.toml
+@@ -21,7 +21,7 @@
+ # Shared across the Craft suite: the UI runtime and its eframe hooks, settings, control server, file dialogs, the window
+ # frame policy and placement store (so VectorCraft matches the rest on Linux, see #217), printing and
+ # the update client.
+-craft = { workspace = true, features = ["ui", "ui-app", "settings", "automation", "platform", "window", "dialogs", "print", "update"] }
++craft = { workspace = true, features = ["ui", "ui-app", "settings", "automation", "platform", "window", "dialogs", "print"] }
+ eframe = { workspace = true, features = ["clipboard", "default_fonts", "wayland", "x11"] }
+ egui = { workspace = true }
+ egui_extras = { workspace = true }
+--- a/apps/vectorcraft/src/app.rs
++++ b/apps/vectorcraft/src/app.rs
+@@ -93,9 +93,6 @@
+         let log_dir = super::prefs::log_dir().filter(|_| super::prefs::prefs_enabled());
+         super::hang_watch::closing(log_dir.as_deref(), &super::hang_watch::CLOSING, &BEACON);
+         file_access::unconfined(|| flush(&self.app, &self.settings));
+-        // A ready update installs once the process has exited. The macOS exit below skips
+-        // dropping the app, so the helper is started here.
+-        self.app.start_pending_update();
+         // Every quit reaches this hook, including a macOS Cmd+Q, which ends the process inside
+         // AppKit's terminate before `run_native` returns: the nightly session record is finished
+         // here, and the return path after the event loop is then a no-op.
+--- a/apps/vectorcraft/src/main.rs
++++ b/apps/vectorcraft/src/main.rs
+@@ -534,24 +534,11 @@
+     }
+ }
+
+-/// Windows: the update helper is a copy of this program started with `--finish-update`. Nightly is
+-/// updated by the Launcher, so it never starts one (`build_flavor` keeps its updater off).
+-#[cfg(windows)]
+-fn finish_pending_update(nightly: bool) {
+-    if !nightly
+-        && let Some(result) = craft::update::self_update::finish(&vectorcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
+-    {
+-        std::process::exit(i32::from(result.is_err()));
+-    }
+-}
+-
+ fn main() -> std::process::ExitCode {
+     // The launch profile first: a nightly build without one is refused here, before the update
+     // helper, the logger, fonts or any saved state, and `--version` is answered here too.
+     let Some(arguments) = prepare_launch() else { return std::process::ExitCode::SUCCESS };
+     let nightly = launch_profile::current().is_nightly();
+-    #[cfg(windows)]
+-    finish_pending_update(nightly);
+     // Before any thread starts: the pointer must find a cursor theme on Wayland (#2450).
+     #[cfg(target_os = "linux")]
+     cursor_theme::apply();
+@@ -870,9 +857,6 @@
+                 let mut app = VectorcraftApp::new(session, services(winit_window.clone()));
+                 app.host = Arc::new(host);
+                 app.adopt_context(&cc.egui_ctx);
+-                // A nightly is updated by the Launcher: it never checks for a stable release, which
+-                // would install this program's own updater over the nightly build.
+-                app.set_startup_update_check(!nightly);
+                 load_prefs(&mut app, &settings);
+                 safe_mode::after_start(&mut app, stopped);
+                 // Loads started later (a preference change, the end of Safe Mode) are waited for,
+--- a/crates/mcp/src/ui_catalog.rs
++++ b/crates/mcp/src/ui_catalog.rs
+@@ -1046,7 +1046,6 @@
+         "{} opens the Save PDF dialog; with params = document.exportPdf options written to path (asked when missing; viewAfterSaving opens the file) → {path, bytes, warnings}",
+     ),
+     ("help.about", "About VectorCraft", "", "{}"),
+-    ("help.checkForUpdates", "Check for Updates…", "", "{}"),
+     ("help.commandPalette", "Search Commands…", "Cmd+Shift+/", "{}"),
+     (
+         "help.clearRecentCommands",
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -77,8 +77,8 @@
+
+ # Floating panels open in OS windows of their own on the desktop; on the web they stay in the page.
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-# The folder picker and the updater are native only (`craft/Cargo.toml`: rfd and getrandom have no wasm build).
+-craft = { workspace = true, features = ["dialogs", "update"] }
++# The folder picker is native only (`craft/Cargo.toml`: rfd and getrandom have no wasm build).
++craft = { workspace = true, features = ["dialogs"] }
+ # The local date and time the status bar's Date and Time readout shows (`chrono::Local`). Already in
+ # Cargo.lock with the time-zone crates `clock` uses.
+ chrono = { workspace = true, features = ["clock"] }
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -31,7 +31,7 @@
+ use super::{
+     Arc, AutomationRoots, ControlRequest, Receiver, Session, UiState, VectorcraftApp, View, ViewInfo, background, canvas, chrome, credits, dialogs,
+     edits, export_progress, file_access, file_asks, fileio, font_menu, i18n, io, menus, opening, palette, panel_docking, panels, place, placing,
+-    plugin_runs, prefs_dialog, recovery, retype_runs, screen_color, shortcuts, theme, trace_runs, unsaved, updates_ui,
++    plugin_runs, prefs_dialog, recovery, retype_runs, screen_color, shortcuts, theme, trace_runs, unsaved,
+ };
+
+ mod commands;
+@@ -202,8 +202,6 @@
+             pointer_waits: Vec::new(),
+             context: 0,
+             ui_ctx: None,
+-            #[cfg(not(target_arch = "wasm32"))]
+-            updates_rt: Default::default(),
+             frame_rate: Default::default(),
+             hover_doc: None,
+             clipboard_out: None,
+@@ -486,7 +484,6 @@
+         // the density of the display that shows it.
+         self.settle_screen_ppi_if_changed();
+         self.refresh_replace_font_warning(false);
+-        updates_ui::tick(self, ctx);
+         // Read the system clipboard only when that alone decides whether Paste is enabled. A
+         // background thread reads it where the host gives one (an unresponsive owner must never
+         // stall the frame loop); otherwise, or once that thread is gone, it is read here, at most a
+--- a/crates/ui-egui/src/dialogs/host.rs
++++ b/crates/ui-egui/src/dialogs/host.rs
+@@ -160,7 +160,6 @@
+         crate::io::save::pump,
+         crate::unsaved::pump,
+         super::safe_mode::pump,
+-        crate::updates_ui::pump,
+         super::profile_mismatch::pump,
+         crate::recovery::pump,
+         super::missing_links::pump,
+--- a/crates/ui-egui/src/doc_windows/tests.rs
++++ b/crates/ui-egui/src/doc_windows/tests.rs
+@@ -666,41 +666,6 @@
+     assert_eq!(app.ui.floating.len(), 1, "its window is still shown");
+ }
+
+-/// The update prompt, opening on its own, takes the keyboard once from a document's OS window that
+-/// has it, and leaves the keyboard alone when none of those windows has it.
+-#[test]
+-#[cfg(not(target_arch = "wasm32"))]
+-fn the_update_prompt_takes_the_keyboard_from_a_document_window() {
+-    let _host = native_host();
+-    let ctx = crate::testing::ui_context();
+-    ctx.set_embed_viewports(false);
+-    let mut app = app_with(2);
+-    if !WindowHost::of(&ctx).viewports_available() {
+-        // Wayland: the windows are inside the main window.
+-        return;
+-    }
+-    frame(&mut app, &ctx, vec![]);
+-    app.run("window.arrange.floatInWindow", json!({})).unwrap();
+-    frame(&mut app, &ctx, vec![]);
+-    let focus_commands = |app: &mut VectorcraftApp| {
+-        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| crate::updates_ui::pump(app, ui.ctx()));
+-        out.textures_delta.clear();
+-        out.viewport_output.get(&egui::ViewportId::ROOT).map_or(0, |v| v.commands.iter().filter(|c| **c == egui::ViewportCommand::Focus).count())
+-    };
+-
+-    app.ui.floating[0].focused = true;
+-    assert_eq!(focus_commands(&mut app), 0, "no prompt is open");
+-    crate::updates_ui::open_prompt_for_test(&mut app);
+-    assert_eq!(focus_commands(&mut app), 1, "the main window gets the keyboard");
+-    assert_eq!(focus_commands(&mut app), 0, "once");
+-
+-    crate::updates_ui::close_dialogs_for_test(&mut app);
+-    assert_eq!(focus_commands(&mut app), 0, "the prompt closed");
+-    app.ui.floating[0].focused = false;
+-    crate::updates_ui::open_prompt_for_test(&mut app);
+-    assert_eq!(focus_commands(&mut app), 0, "no document window has the keyboard");
+-}
+-
+ /// Where the last frame drew the title of `title`'s tab in the tab strip.
+ fn tab_at(shapes: &[Shape], title: &str) -> Pos2 {
+     shapes
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -4,15 +4,6 @@
+ //! (view/window) here and everything else to the engine. The same entry point serves menus,
+ //! shortcuts, the command palette ([`palette`], Help › Search Commands…) and the control channel ([`control`]).
+ #![forbid(unsafe_code)]
+-
+-/// VectorCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+-/// prompt shows both, and an AppImage's menu entry gets the icon.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
+-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.vectorcraft.png")),
+-    accent: Some([0xe8, 0x57, 0x3f]),
+-    ..craft::update::suite::VECTORCRAFT
+-};
+
+ /// Translate a UI string literal into the language the UI is drawn in (see [`i18n`]).
+ #[macro_export]
+@@ -92,7 +83,6 @@
+ mod type_editing;
+ mod ui_fonts;
+ pub mod unsaved;
+-pub mod updates_ui;
+ pub mod workspaces;
+
+ #[cfg(test)]
+@@ -186,8 +176,6 @@
+     /// The current context (set by [`Self::adopt_context`]): the dialogs, the overlays and the
+     /// window host are read through it.
+     ui_ctx: Option<egui::Context>,
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub(crate) updates_rt: updates_ui::Runtime,
+     /// The status bar's frame rate ([`frame_rate`]).
+     frame_rate: frame_rate::FrameRate,
+     /// Hover position in document coordinates.
+--- a/crates/ui-egui/src/menus/run.rs
++++ b/crates/ui-egui/src/menus/run.rs
+@@ -835,7 +835,6 @@
+             crate::credits::open(app);
+             Ok(Value::Null)
+         }
+-        "help.checkForUpdates" => crate::updates_ui::check(app),
+         "help.safeMode" => crate::dialogs::safe_mode::open(app),
+         "help.copyTroubleshootingInfo" => crate::troubleshooting::copy(app),
+         "help.commandPalette" => {
+--- a/crates/ui-egui/src/menus/tree.rs
++++ b/crates/ui-egui/src/menus/tree.rs
+@@ -839,7 +839,6 @@
+                 c("Safe Mode…", "help.safeMode"),
+                 c("Copy Troubleshooting Info", "help.copyTroubleshootingInfo"),
+                 Sep,
+-                c("Check for Updates…", "help.checkForUpdates"),
+                 c("About VectorCraft", "help.about").role(ItemRole::About).platforms(not_mac()),
+             ],
+         ),
+--- a/crates/ui-egui/src/menus/ui_commands.rs
++++ b/crates/ui-egui/src/menus/ui_commands.rs
+@@ -1047,7 +1047,6 @@
+         "{} opens the Save PDF dialog; with params = document.exportPdf options written to path (asked when missing; viewAfterSaving opens the file) → {path, bytes, warnings}",
+     ),
+     ("help.about", "About VectorCraft", "", "{}"),
+-    ("help.checkForUpdates", "Check for Updates…", "", "{}"),
+     ("help.commandPalette", "Search Commands…", "Cmd+Shift+/", "{}"),
+     (
+         "help.clearRecentCommands",
+--- a/crates/ui-egui/src/shortcuts/held_tool/tests.rs
++++ b/crates/ui-egui/src/shortcuts/held_tool/tests.rs
+@@ -65,23 +65,6 @@
+     app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 50})).unwrap();
+     app.select_tool("pen");
+     app
+-}
+-
+-/// S let go while the update prompt is open leaves Scale chosen until the prompt closes.
+-#[test]
+-#[cfg(not(target_arch = "wasm32"))]
+-fn a_tool_key_let_go_behind_the_update_prompt_returns_after_it() {
+-    let mut app = pen_app();
+-    let keys = Keyboard::new();
+-    keys.press_s(&mut app, 0.0);
+-    crate::updates_ui::open_prompt_for_test(&mut app);
+-    keys.release_s(&mut app, 1.0);
+-    assert_eq!(app.session.tool_id(), "scale", "Scale stays behind the prompt");
+-    crate::updates_ui::close_dialogs_for_test(&mut app);
+-    // The prompt's layer is gone in the first frame after it closes, and the held tool returns in the next.
+-    keys.frame(&mut app, 1.1, vec![]);
+-    keys.frame(&mut app, 1.15, vec![]);
+-    assert_eq!(app.session.tool_id(), "pen", "the Pen is back after the prompt");
+ }
+
+ /// S held from 0 s, its repeats at `repeats`, let go at `release`.

@@ -1,0 +1,293 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -26,11 +26,9 @@
+ gridcraft-mcp = { path = "crates/mcp" }
+ gridcraft-pdf = { path = "crates/pdf" }
+ gridcraft-math = { path = "crates/math" }
+-# Every craft-libs crate (craft-update, craft-window and the file-format crates here, craft-ui in
++# Every craft-libs crate (craft-window and the file-format crates here, craft-ui in
+ # ui-egui, craft-print in the app, craft-web-api and craft-web-host in the web app) comes from one
+ # craft-libs revision.
+-# craft-update: app-specific pretend versions apply to startup and manual checks.
+-craft-update = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "=0.1.0", features = ["ui"] }
+ # PDF RunLength encoding; this revision also fixes the vendored JBIG2 dependency for Git consumers.
+ craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0", default-features = false }
+ craft-stream-codecs = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
+@@ -93,7 +91,7 @@
+ # Real font bytes for tests (Ubuntu Light, compiled into epaint).
+ epaint_default_fonts = "0.37"
+ # One native window per workbook: the window list, Window menu titles and the immediate-viewport
+-# driver. Same craft-libs revision as craft-update above.
++# driver. Same craft-libs revision as above.
+ craft-window = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", default-features = false, features = ["ui"] }
+ # The UI runtime GridCraft's egui UI is hosted by (`crates/ui-egui/src/framework.rs`): who the app is
+ # to the framework's dialogs, the runtime's key bindings, the theme mode, window placement and the
+--- a/apps/gridcraft/Cargo.toml
++++ b/apps/gridcraft/Cargo.toml
+@@ -30,10 +30,9 @@
+ winit = { version = "0.30", default-features = false, features = ["x11", "wayland-csd-adwaita-notitle"] }
+
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-# Same craft-libs revision as the workspace's craft-update and craft-window (see the root
++# Same craft-libs revision as the workspace's craft-window (see the root
+ # Cargo.toml).
+ craft-print = { workspace = true }
+-craft-update = { workspace = true }
+ rfd = { workspace = true }
+ arboard = { workspace = true, features = ["image-data"] }
+ gridcraft-mcp = { workspace = true }
+--- a/apps/gridcraft/src/main.rs
++++ b/apps/gridcraft/src/main.rs
+@@ -86,11 +86,6 @@
+     fn on_exit(&mut self) {
+         print::finish_pending_jobs();
+         save_prefs(&self.app);
+-        // A ready update installs once the process has exited. The macOS exit below skips
+-        // dropping the app, so the helper is started here. A nightly has no updater at all.
+-        if gridcraft_ui_egui::channel::stable_services_allowed() {
+-            self.app.start_pending_update();
+-        }
+         // The Nightly session record is finished here: every way of quitting reaches `on_exit`,
+         // and on macOS AppKit's terminate ends the process right after it, so nothing after
+         // `eframe::run_native` can run there. `finish_once` makes the later call a no-op.
+@@ -432,17 +427,6 @@
+     }));
+     let args: Vec<String> = arguments.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+     let nightly = gridcraft_ui_egui::channel::current() == gridcraft_ui_egui::channel::Channel::NightlyV1;
+-    // The restart helper a self-update spawns: it finishes the swap and relaunches, then exits.
+-    // A nightly has no updater, so it never runs this and never inherits a stable swap.
+-    if !nightly
+-        && let Some(done) = craft_update::self_update::finish(&gridcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
+-    {
+-        if let Err(e) = done {
+-            eprintln!("GridCraft update helper failed: {e}");
+-            std::process::exit(1);
+-        }
+-        return Ok(());
+-    }
+     // Before `--` only: everything after it is a file, even one named `--version`.
+     if arguments.iter().take_while(|a| *a != "--").any(|a| a == "--version" || a == "-V") {
+         println!("GridCraft {}", gridcraft_ui_egui::channel::version());
+@@ -482,11 +466,6 @@
+     }
+     let mut app = SheetApp::new(session, services());
+     app.watch_desktop_theme();
+-    // The updater is a stable-only service: a nightly is installed, replaced and updated by the
+-    // Launcher, so it never checks for one, never prompts and never writes craft-update's state.
+-    if !nightly {
+-        app.start_update_check();
+-    }
+     load_prefs(&mut app);
+     // Stamp the startup workbook's author from the persisted user name.
+     if app.session.documents().is_empty() {
+--- a/apps/gridcraft/src/native_menu.rs
++++ b/apps/gridcraft/src/native_menu.rs
+@@ -181,7 +181,6 @@
+         (
+             "Help",
+             vec![
+-                ("Check for Updates…", "app.checkForUpdates", None),
+                 ("Agent Control (MCP)…", "dialog:agents", None),
+                 ("Contributors…", "dialog:about:Contributors", None),
+                 ("GridCraft on getartcraft.com", "url:https://getartcraft.com/apps/gridcraft", None),
+@@ -403,13 +402,10 @@
+     }
+
+     #[test]
+-    fn help_menu_checks_for_updates_through_the_registered_command() {
++    fn help_menu_omits_the_update_command() {
+         let tree = super::tree();
+         let (_, help) = tree.iter().find(|(title, _)| *title == "Help").expect("Help menu");
+-        let item = help.iter().find(|e| e.0 == "Check for Updates…").expect("Check for Updates… in the Help menu");
+-        assert_eq!(item.1, "app.checkForUpdates");
+-        let mut app = super::SheetApp::new(gridcraft_engine::Session::new(), Default::default());
+-        assert!(app.run(item.1, serde_json::json!({})).is_ok());
++        assert!(help.iter().all(|entry| entry.1 != "app.checkForUpdates"));
+     }
+
+     #[test]
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -45,7 +45,6 @@
+ gridcraft-xlsx = { workspace = true, features = ["test-support"] }
+
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-craft-update = { workspace = true }
+ # The desktop's preferred language for the first-run interface language.
+ sys-locale = { workspace = true }
+
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -3,8 +3,6 @@
+ use super::clock::now_ms;
+ use super::services::{Chrome, Services};
+ use super::state::{NoticeKind, OpenWindow, SaveAnswer, SheetView};
+-#[cfg(not(target_arch = "wasm32"))]
+-use super::updates_ui;
+ use super::{
+     CellRef, HashMap, INTERFACE_SCALE_MAX, INTERFACE_SCALE_MIN, Json, Notice, Perf, RangeRef, Session, SheetApp, UiRequest, UiState, backstage,
+     clamp_interface_scale, clean_error, control, desktop_theme, dialogs, editor, floating_pictures, formula_bar, formula_locale, grid, i18n, json,
+@@ -87,8 +85,6 @@
+             parked: HashMap::new(),
+             native_windows: false,
+             arrange_windows: None,
+-            #[cfg(not(target_arch = "wasm32"))]
+-            updates_rt: Default::default(),
+             framework_dialogs: Default::default(),
+             framework_host: crate::framework::host(),
+         }
+@@ -141,8 +137,6 @@
+         // Printing feedback is polled once per frame, here, so hidden windows and logic-only
+         // frames still see worker completion. `ui` and the desktop app no longer poll it.
+         self.poll_printing(ctx);
+-        #[cfg(not(target_arch = "wasm32"))]
+-        updates_ui::tick(self, ctx);
+         // Files read asynchronously (web file picker, dropped files).
+         self.poll_async_opens();
+         self.autosave(ctx);
+@@ -264,10 +258,8 @@
+         widgets::toast(self, &ctx);
+         // Last, so its resize cursors win over the widgets under the window edges.
+         ribbon::window_frame(self, &ctx);
+-        // The update flow and the framework dialogs run once per frame, in the root window.
++        // The framework dialogs run once per frame, in the root window.
+         if ctx.viewport_id() == egui::ViewportId::ROOT {
+-            #[cfg(not(target_arch = "wasm32"))]
+-            updates_ui::show(self, &ctx);
+             self.run_framework_dialogs(ui);
+         }
+         self.flush_viewport_commands(&ctx);
+--- a/crates/ui-egui/src/app/commands.rs
++++ b/crates/ui-egui/src/app/commands.rs
+@@ -211,10 +211,6 @@
+                     return Some(Err("direction must be north, south, east, west, northeast, northwest, southeast, or southwest".into()));
+                 };
+                 self.viewport_commands.push(egui::ViewportCommand::BeginResize(direction));
+-                Ok(Json::Null)
+-            }
+-            "app.checkForUpdates" | "help.checkForUpdates" => {
+-                self.check_for_updates();
+                 Ok(Json::Null)
+             }
+             "ui.printSettings" => printing::settings(&mut self.printing, p, self.services.printers.as_ref()),
+--- a/crates/ui-egui/src/app/prefs.rs
++++ b/crates/ui-egui/src/app/prefs.rs
+@@ -1,5 +1,3 @@
+-#[cfg(not(target_arch = "wasm32"))]
+-use super::updates_ui;
+ use super::{SheetApp, desktop_theme};
+
+ impl SheetApp {
+@@ -26,38 +24,4 @@
+         }
+         self.effective_dark = ctx.theme() == egui::Theme::Dark;
+     }
+-
+-    /// Look for a newer release once, in the background, as the desktop app starts (a no-op on the
+-    /// web). A found release opens the update prompt; nothing is shown when GridCraft is current.
+-    /// A nightly channel has no update feed of its own: the Launcher installs and replaces it.
+-    pub fn start_update_check(&mut self) {
+-        #[cfg(not(target_arch = "wasm32"))]
+-        if crate::channel::stable_services_allowed() {
+-            updates_ui::start(self, false);
+-        }
+-    }
+-
+-    /// Help ▸ Check for Updates…: look now, and say so when GridCraft is up to date or the check fails.
+-    pub fn check_for_updates(&mut self) {
+-        // Never from the nightly channel: a check would download into, and record in, the stable
+-        // app's folders, and an install would replace a Launcher-managed copy.
+-        if !crate::channel::stable_services_allowed() {
+-            self.message = Some((crate::channel::name().into(), "GridCraft Nightly is updated by ArtCraft Launcher.".into()));
+-            return;
+-        }
+-        #[cfg(not(target_arch = "wasm32"))]
+-        updates_ui::start(self, true);
+-        #[cfg(target_arch = "wasm32")]
+-        {
+-            self.message = Some(("GridCraft".into(), "The web version is always the latest release.".into()));
+-        }
+-    }
+-
+-    /// Starts the install helper of an update that is ready, so it installs once the process has
+-    /// exited (a no-op on the web, and when no update is ready). Call it in `on_exit` when the
+-    /// process ends there, since the app is then never dropped.
+-    pub fn start_pending_update(&mut self) {
+-        #[cfg(not(target_arch = "wasm32"))]
+-        updates_ui::start_pending_update(self);
+-    }
+ }
+--- a/crates/ui-egui/src/control.rs
++++ b/crates/ui-egui/src/control.rs
+@@ -261,7 +261,6 @@
+             let language_params = format!("{{language: {}}} (alias: code)", crate::i18n::Language::code_list("|"));
+             for (id, label, params) in [
+                 ("ui.ribbonTab", "Ribbon Tab", ""),
+-                ("app.checkForUpdates", "Check for Updates…", ""),
+                 ("view.collapseRibbon", "Collapse Ribbon", ""),
+                 (
+                     "view.expandFormulaBar",
+--- a/crates/ui-egui/src/framework.rs
++++ b/crates/ui-egui/src/framework.rs
+@@ -63,7 +63,7 @@
+     }
+ }
+
+-/// Who GridCraft is to the framework's dialogs (the update dialogs show its name and icon).
++/// Who GridCraft is to the framework's dialogs.
+ pub(crate) fn host() -> Arc<Host> {
+     Arc::new(
+         Host::builder(AppInfo { id: "gridcraft", name: "GridCraft", version: env!("CARGO_PKG_VERSION") })
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -5,15 +5,6 @@
+ //! id). Everything it can do is also reachable over the control channel ([`control`]).
+ #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+ #![forbid(unsafe_code)]
+-
+-/// GridCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+-/// prompt shows both, and an AppImage's menu entry gets the icon.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png")),
+-    accent: Some([0x1f, 0x9d, 0x55]),
+-    ..craft_update::suite::GRIDCRAFT
+-};
+
+ pub mod backstage;
+ mod border_preview;
+@@ -62,8 +53,6 @@
+ pub mod text_box;
+ mod text_direction;
+ pub mod theme;
+-#[cfg(not(target_arch = "wasm32"))]
+-mod updates_ui;
+ #[cfg(not(target_arch = "wasm32"))]
+ mod viewports;
+ pub mod widgets;
+@@ -353,10 +342,7 @@
+     pub native_windows: bool,
+     /// View › Arrange All's layout and windows, waiting for the native windows to move.
+     pub arrange_windows: Option<(String, Vec<u64>)>,
+-    /// The update check, the startup prompt and a running self-update (desktop only).
+-    #[cfg(not(target_arch = "wasm32"))]
+-    updates_rt: updates_ui::Runtime,
+-    /// The framework dialogs GridCraft keeps as values (the update dialogs), run once per frame
++    /// The framework dialogs GridCraft keeps as values, run once per frame
+     /// after GridCraft's own UI in the root window's pass.
+     pub framework_dialogs: craft_ui::dialog::DialogHost,
+     /// Who GridCraft is to the framework's dialogs.
+--- a/crates/ui-egui/src/ribbon/automate.rs
++++ b/crates/ui-egui/src/ribbon/automate.rs
+@@ -85,11 +85,6 @@
+     if __k.clicked() {
+         app.open_dialog("journal", json!({}));
+     }
+-    let __k = big_button(ui, Icon::Script, "Check for\nUpdates…", "Look for a newer GridCraft release", false);
+-    control_keytip(app, ui, &__k, "checkForUpdates");
+-    if __k.clicked() {
+-        app.run_or_alert("app.checkForUpdates", json!({}));
+-    }
+     let __k = big_button(ui, Icon::Script, "About\nGridCraft", "Version, contributors and the AI models that helped", false);
+     control_keytip(app, ui, &__k, "about");
+     if __k.clicked() {

@@ -1,0 +1,218 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -74,8 +74,6 @@
+ # WMF, EMF and EMF+ reader.
+ craft-metafile = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "=0.1.0" }
+ craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "=0.1.0", default-features = false, features = ["write", "write-simple-text"] }
+-# craft-update: app-specific pretend versions apply to startup and manual checks.
+-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", features = ["ui"] }
+ craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "=0.1.0" }
+ # The framework runtime's host: the app's identity, its window services, its key overrides and the theme mode
+ # the framework's components draw in.
+--- a/apps/deckcraft/Cargo.toml
++++ b/apps/deckcraft/Cargo.toml
+@@ -28,7 +28,6 @@
+ winresource = "0.1"
+
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-craft-update = { workspace = true }
+ rfd = { workspace = true }
+ arboard = { workspace = true, features = ["image-data"] }
+ image = { workspace = true }
+--- a/apps/deckcraft/src/main.rs
++++ b/apps/deckcraft/src/main.rs
+@@ -67,9 +67,6 @@
+             hook();
+         }
+         save_prefs(&self.0);
+-        // The window is closing for good: a ready update's helper starts now and installs it once
+-        // the process has exited.
+-        self.0.start_pending_update();
+         // macOS (#279): end the process here, before eframe tears the window down. AccessKit's
+         // macOS adapter subclasses the window's content view and restores its class on teardown;
+         // AppKit's Touch Bar support observes that view (KVO), so in the next display cycle
+@@ -308,16 +305,6 @@
+     // First, so every start-up record (and the engine's panic hook, installed with the first
+     // Session) is captured; see `logging`.
+     let logger = logging::install();
+-    // Nightly is managed by ArtCraft Launcher: no stable self-update helper runs in it.
+-    if !nightly
+-        && let Some(done) = craft_update::self_update::finish(&deckcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
+-    {
+-        if let Err(e) = done {
+-            eprintln!("DeckCraft update helper failed: {e}");
+-            std::process::exit(1);
+-        }
+-        return Ok(());
+-    }
+     let (control_port, files, sample, show) = match startup(
+         if nightly { None } else { std::env::var("DECKCRAFT_CONTROL_PORT").ok().and_then(|p| p.parse().ok()) },
+         arguments.into_iter().map(|a| a.to_string_lossy().into_owned()),
+@@ -414,10 +401,6 @@
+                 app.services.displays = Some(Box::new(move || display_count(&window)));
+             }
+             load_prefs(&mut app);
+-            if !nightly {
+-                // Nightly is managed by ArtCraft Launcher: no self-update prompt or stable feed.
+-                app.enable_update_checks();
+-            }
+             // AutoRecover: reopen what a previous run left unsaved, then keep it current.
+             if std::env::var_os("DECKCRAFT_NO_RECOVERY").is_none() {
+                 app.session.recovery_dir = app_dirs::recovery_dir();
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -31,7 +31,6 @@
+ web-time = { workspace = true }
+
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-craft-update = { workspace = true }
+
+ [dev-dependencies]
+ skrifa = { workspace = true }
+--- a/crates/ui-egui/src/app/commands.rs
++++ b/crates/ui-egui/src/app/commands.rs
+@@ -1,5 +1,3 @@
+-#[cfg(not(target_arch = "wasm32"))]
+-use super::updates_ui;
+ use super::{SlideApp, UI_COMMANDS, Value, ViewMode, backstage, dialogs, doc_window, json, media, qat, theme};
+
+ fn grid_options_touched(p: &Value) -> bool {
+@@ -226,13 +224,6 @@
+                 return Ok(json!({"printed": self.print_pdf(p.clone())}));
+             }
+             "app.about" => self.dialog = Some(dialogs::Dialog::new("about")),
+-            "app.checkUpdates" => {
+-                // Nightly is updated by ArtCraft Launcher; its stable updater must stay idle.
+-                #[cfg(not(target_arch = "wasm32"))]
+-                updates_ui::request_check(self)?;
+-                #[cfg(target_arch = "wasm32")]
+-                return Err("updates are handled by the browser: reload the page".into());
+-            }
+             "app.palette" => self.palette = Some((String::new(), 0)),
+             "app.preferences" => self.dialog = Some(dialogs::Dialog::new("preferences")),
+             "app.openDialog" => self.pick_and_open(),
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -2,8 +2,6 @@
+ use super::ime_hooks::ime_in_ui_pass_key;
+ use super::services::{InboxEvent, Services};
+ use super::state::{FilePlace, FilePurpose, ImeDescriptorKey, ImeDestination, ImeTerminalStamp, LocatedPlace, RECENT_MAX, UiState, ViewMode};
+-#[cfg(not(target_arch = "wasm32"))]
+-use super::updates_ui;
+ use super::{
+     AnimPreview, ControlRequest, FileTarget, HashMap, ImeCancelled, ImeComposition, ImeResetPhase, ImeTerminalPending, InputTarget, Mods,
+     PendingFile, Perf, Receiver, Session, SlideApp, Target, UI_COMMANDS, UiRequest, Value, backstage, canvas, capture, dialogs, doc_window,
+@@ -87,8 +85,6 @@
+             backstage: None,
+             pending_urls: vec![],
+             print_previews: files::PrintPreviews::default(),
+-            #[cfg(not(target_arch = "wasm32"))]
+-            updates_rt: updates_ui::Runtime::default(),
+             framework_dialogs: craft_ui::dialog::DialogHost::new(),
+             framework_host: crate::framework::host(),
+             pending_copy: None,
+@@ -136,21 +132,6 @@
+         self.status = Some((msg.into(), now_ms()));
+     }
+
+-    /// Turn on the automatic check for a newer release at start-up (desktop shell only; tests and
+-    /// the web build never touch the network on their own).
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub fn enable_update_checks(&mut self) {
+-        updates_ui::enable(self);
+-    }
+-
+-    /// Start the helper of an update that is ready, so that it installs once the process has
+-    /// exited. The desktop shell calls it in `on_exit`, which ends the process on macOS before the
+-    /// app is dropped. Later calls do nothing, and a Nightly launch never starts a stable update.
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub fn start_pending_update(&mut self) {
+-        updates_ui::start_pending_update(self);
+-    }
+-
+     /// A message that must be seen wherever the user is: a toast, which also shows over the start
+     /// screen and the File tab, where there is no status bar.
+     pub fn notify(&mut self, msg: impl Into<String>) {
+@@ -235,8 +216,6 @@
+         if !self.synthetic_batch_is_live(ctx) {
+             self.drain_control(ctx);
+             self.poll_opening();
+-            #[cfg(not(target_arch = "wasm32"))]
+-            updates_ui::tick(self, ctx);
+             // Inbox results are host file bytes and do not need fonts or a painted frame. A
+             // window that starts hidden must still apply a file picked before its first UI pass.
+             self.drain_inbox();
+@@ -358,8 +337,6 @@
+         toast::note_missing_fonts(self);
+         toast::show(self, &ctx);
+         dialogs::show(self, &ctx);
+-        #[cfg(not(target_arch = "wasm32"))]
+-        updates_ui::show(self, &ctx);
+         self.framework_dialogs.run(ui);
+         menus::palette(self, &ctx);
+         for url in std::mem::take(&mut self.pending_urls) {
+--- a/crates/ui-egui/src/dialogs.rs
++++ b/crates/ui-egui/src/dialogs.rs
+@@ -298,8 +298,6 @@
+ pub mod credits;
+ #[cfg(test)]
+ mod font_dialog_tests;
+-#[cfg(not(target_arch = "wasm32"))]
+-pub(super) mod updates_ui;
+
+ #[cfg(test)]
+ mod size_position_tests;
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -5,15 +5,6 @@
+ //! shortcuts, the command palette and the control channel all share that entry point.
+ #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+ #![forbid(unsafe_code)]
+-
+-/// DeckCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+-/// prompt shows both, and an AppImage's menu entry gets the icon.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.deckcraft.png")),
+-    accent: Some([0xf0, 0x7a, 0x1e]),
+-    ..craft_update::suite::DECKCRAFT
+-};
+
+ pub mod backstage;
+ pub mod canvas;
+@@ -65,8 +56,6 @@
+ pub use canvas::squiggles;
+ pub use clock::{monotonic_secs, now_ms};
+ pub use dialogs::credits;
+-#[cfg(not(target_arch = "wasm32"))]
+-use dialogs::updates_ui;
+ pub use ime_hooks::install_ime_pass_hooks;
+ pub use panels as panes;
+ pub use panels::animtimeline;
+@@ -141,7 +130,6 @@
+         "{layout?, perPage?, slides?, includeHidden?, frame?, paper?: letter|a4|legal|a3, orientation?: portrait|landscape}",
+     ),
+     ("app.about", "About DeckCraft", None, "{}"),
+-    ("app.checkUpdates", "Check for Updates…", None, "{}"),
+     ("app.palette", "Command Palette", Some("Cmd+Shift+P"), "{}"),
+     ("app.preferences", "Preferences…", Some("Cmd+,"), "{}"),
+     ("app.openDialog", "Open…", None, "{purpose?}"),
+@@ -302,8 +290,6 @@
+     pub backstage: Option<backstage::Backstage>,
+     pending_urls: Vec<String>,
+     print_previews: app::files::PrintPreviews,
+-    #[cfg(not(target_arch = "wasm32"))]
+-    updates_rt: updates_ui::Runtime,
+     /// The framework dialogs (the update prompt and check result), run once per pass after the
+     /// app's own UI.
+     pub framework_dialogs: craft_ui::dialog::DialogHost,
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -302,7 +302,6 @@
+                 ("Set Up Show…", "show.setup"),
+             ],
+         ),
+-        ("Help", vec![("About DeckCraft", "app.about"), ("Check for Updates…", "app.checkUpdates"), ("Command Palette", "app.palette")]),
+     ]
+ }
+

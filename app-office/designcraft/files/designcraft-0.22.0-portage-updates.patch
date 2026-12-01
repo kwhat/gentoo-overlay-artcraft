@@ -1,0 +1,179 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -40,8 +40,6 @@
+ craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "33be35625e252cc4f06aa375b3b428521faea37d", version = "=0.1.0", features = ["egui", "ui"] }
+ # Separations, ink coverage and the ink manager; same revision as craft-pdf and the krilla patch.
+ craft-prepress = { git = "https://github.com/storytold/craft-libs", rev = "33be35625e252cc4f06aa375b3b428521faea37d", version = "=0.1.0", features = ["flatten"] }
+-# craft-update: app-specific pretend versions apply to startup and manual checks.
+-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "33be35625e252cc4f06aa375b3b428521faea37d", features = ["egui"] }
+ # internal
+ designcraft-geom = { path = "crates/geom" }
+ designcraft-color = { path = "crates/color" }
+--- a/apps/designcraft/Cargo.toml
++++ b/apps/designcraft/Cargo.toml
+@@ -37,7 +37,6 @@
+ winit = { version = "0.30", default-features = false, features = ["x11"] }
+
+ [target.'cfg(windows)'.dependencies]
+-craft-update = { workspace = true }
+ # EnumDisplayDevices (src/gpu.rs): which GPU drives the display, so the window draws on the GPU
+ # that shows it; drawing on a GPU without a monitor reset the display driver. Safe wrappers over
+ # Win32 (MIT); the `user` feature is User32.dll only. Also the window frame for the custom title
+--- a/apps/designcraft/src/main.rs
++++ b/apps/designcraft/src/main.rs
+@@ -435,14 +435,6 @@
+
+ fn main() -> std::process::ExitCode {
+     let Some(launch) = prepare_launch() else { return std::process::ExitCode::SUCCESS };
+-    // Windows: the update helper is a copy of this program started with `--finish-update`. A
+-    // Nightly copy is installed and updated by the Launcher, so it never runs the updater.
+-    #[cfg(windows)]
+-    if !launch.nightly
+-        && let Some(result) = craft_update::self_update::finish(&designcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
+-    {
+-        std::process::exit(i32::from(result.is_err()));
+-    }
+     // First, so every start-up record (and the engine's panic hook, installed with the first
+     // Session) is captured; see `logging`.
+     let logger = logging::install();
+@@ -606,12 +598,6 @@
+                 session.recovery_dir = profile::recovery_dir();
+                 let recovered = session.execute("file.recovery.open", &serde_json::json!({})).ok();
+                 let mut app = DesignApp::new(session, services());
+-                if nightly {
+-                    // Installed and updated by the Launcher: never check the stable feed from here.
+-                    app.set_updates_managed(Some("ArtCraft Launcher"));
+-                } else {
+-                    app.set_startup_update_check(true);
+-                }
+                 if let Some(line) = restarted.or_else(|| created.status_line()) {
+                     app.status(line);
+                 }
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -52,7 +52,6 @@
+ toml = "1"
+
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-craft-update = { workspace = true }
+ # File and message dialogs that never block the frame; the browser build uses its own path.
+ craft-dialogs = { workspace = true }
+ raw-window-handle = { workspace = true }
+--- a/crates/ui-egui/src/app/frame.rs
++++ b/crates/ui-egui/src/app/frame.rs
+@@ -1,6 +1,6 @@
+ #[cfg(not(target_arch = "wasm32"))]
+ use super::json;
+-use super::{DesignApp, canvas, chrome, new_document, now_ms, theme, updates_ui};
++use super::{DesignApp, canvas, chrome, new_document, now_ms, theme};
+
+ impl DesignApp {
+     /// Install the UI fonts on the first frame, and again when the language or the system fonts change.
+@@ -26,7 +26,6 @@
+     pub(super) fn logic_tick(&mut self, ctx: &egui::Context) {
+         self.update_screenshot_epoch(ctx);
+         self.drain_control(ctx);
+-        updates_ui::tick(self, ctx);
+         #[cfg(not(target_arch = "wasm32"))]
+         let _ = self.dialog_wake.set(ctx.clone());
+         if self.fonts_ready && !self.host_order_pending() {
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -7,7 +7,6 @@
+     ControlRequest, ControlResponse, DesignApp, HashMap, InputGeneration, LivePreview, QuitState, Receiver, SCREENSHOT_MAX_AGGREGATE_BYTES,
+     SCREENSHOT_MAX_IMAGE_BYTES, SCREENSHOT_MAX_REQUESTS, ScreenshotGeometry, Sender, Session, ShotRequest, UiRequest, Value, ViewInfo, about, canvas,
+     chrome, cursors, dialogs, dock, json, menus, new_document, page_history, panel_docking, shortcut_import, story_editor, theme, toolbar,
+-    updates_ui,
+ };
+
+ mod clipboard;
+@@ -138,7 +137,6 @@
+             opening: Vec::new(),
+             cursors: cursors::Images::default(),
+             live_preview: LivePreview::default(),
+-            updates_rt: updates_ui::Runtime::default(),
+         }
+     }
+
+@@ -305,7 +303,6 @@
+         story_editor::show(self, &ctx);
+         dialogs::show(self, &ctx);
+         about::show(self, &ctx);
+-        updates_ui::show(self, &ctx);
+         menus::palette(self, &ctx);
+         // The IME is observed once, here: after the canvas, the floating panels, the story editor,
+         // dialogs and Quick Apply have all applied this pass's commands and focus changes.
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -5,15 +5,6 @@
+ //! the control channel ([`control`]) share that entry point.
+ #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+ #![forbid(unsafe_code)]
+-
+-/// DesignCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+-/// prompt shows both, and an AppImage's menu entry gets the icon.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.designcraft.png")),
+-    accent: Some([0x7b, 0xb5, 0x1c]),
+-    ..craft_update::suite::DESIGNCRAFT
+-};
+
+ pub mod about;
+ pub mod canvas;
+@@ -52,7 +43,6 @@
+ pub mod taskbar;
+ pub mod theme;
+ pub mod toolbar;
+-pub mod updates_ui;
+ pub mod widgets;
+
+ use std::collections::HashMap;
+@@ -328,7 +318,6 @@
+     pub cursors: cursors::Images,
+     /// A panel's live preview (a slider being dragged), committed when it is let go.
+     live_preview: LivePreview,
+-    pub(crate) updates_rt: updates_ui::Runtime,
+ }
+
+ /// The preview a panel opened with `edit.preview`: it stays open while a panel holds it each frame.
+--- a/crates/ui-egui/src/menus/run.rs
++++ b/crates/ui-egui/src/menus/run.rs
+@@ -1247,7 +1247,6 @@
+             app.ui.about = p.get("open").and_then(Value::as_bool).unwrap_or(true);
+             Ok(json!(app.ui.about))
+         }
+-        "help.checkForUpdates" => crate::updates_ui::check(app),
+         "help.app" => match p.get("app").and_then(Value::as_str) {
+             Some(slug) if !slug.is_empty() && slug.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => {
+                 let url = format!("{}/apps/{slug}", designcraft_engine::links::WEBSITE);
+--- a/crates/ui-egui/src/menus/tables.rs
++++ b/crates/ui-egui/src/menus/tables.rs
+@@ -654,7 +654,6 @@
+             "-",
+             "cmd:file.newSample",
+             "-",
+-            "ui:help.checkForUpdates",
+             "ui:help.about",
+         ],
+     ),
+--- a/crates/ui-egui/src/menus/tree.rs
++++ b/crates/ui-egui/src/menus/tree.rs
+@@ -106,7 +106,6 @@
+ /// The macOS application menu. Settings… is `app.preferences`, which `native_menu_tree` leaves out of Edit.
+ pub const MAC_APP_MENU: &[AppMenuItem] = &[
+     AppMenuItem::Cmd { id: "dc-about", label: "About DesignCraft", command: "help.about" },
+-    AppMenuItem::Cmd { id: "dc-updates", label: "Check for Updates…", command: "help.checkForUpdates" },
+     AppMenuItem::Cmd { id: "dc-discord", label: "Join the ArtCraft Discord…", command: "help.discord" },
+     AppMenuItem::Sep,
+     AppMenuItem::Cmd { id: "dc-settings", label: "Settings…", command: "app.preferences" },
+--- a/crates/ui-egui/src/menus/ui_commands.rs
++++ b/crates/ui-egui/src/menus/ui_commands.rs
+@@ -429,7 +429,6 @@
+         None,
+         "{open?: true, tab?: \"about\"|\"contributors\"|\"models\"} — the About window: splash with community links, contributor and model credits (open: false closes it)",
+     ),
+-    ("help.checkForUpdates", "Check for Updates…", None, "{} — checks for newer releases and offers to update"),
+     ("window.toolsDoubleColumn", "Tools: Double Column", None, "{on?: bool (default: toggle)} → whether the Tools panel has two columns"),
+     (
+         "window.workspace",

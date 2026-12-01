@@ -1,0 +1,210 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -35,8 +35,6 @@
+ craft-media = { git = "https://github.com/storytold/craft-libs", rev = "b2d2a1e948c43d95aa769d4f0a06fe6b869edc39", default-features = false, features = ["isobmff", "matroska"] }
+ craft-video = { git = "https://github.com/storytold/craft-libs", rev = "b2d2a1e948c43d95aa769d4f0a06fe6b869edc39", features = ["av1", "av1-large-encode", "threads"] }
+ craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "b2d2a1e948c43d95aa769d4f0a06fe6b869edc39" }
+-# craft-update: app-specific pretend versions apply to startup and manual checks.
+-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "b2d2a1e948c43d95aa769d4f0a06fe6b869edc39", features = ["egui"] }
+ craft-window = { git = "https://github.com/storytold/craft-libs", rev = "b2d2a1e948c43d95aa769d4f0a06fe6b869edc39", features = ["egui"] }
+ # HDR gain maps: ISO 21496-1 and hdrgm metadata, compute and apply (moved from crates/codecs; craft-libs#904).
+ craft-gainmap = { git = "https://github.com/storytold/craft-libs", rev = "b2d2a1e948c43d95aa769d4f0a06fe6b869edc39" }
+--- a/apps/lightcraft/Cargo.toml
++++ b/apps/lightcraft/Cargo.toml
+@@ -58,7 +58,6 @@
+ lightcraft-testkit = { workspace = true }
+
+ [target.'cfg(windows)'.dependencies]
+-craft-update = { workspace = true }
+ # the explicit Nightly AppUserModelID, before any window exists (`process_identity`)
+ winsafe = { version = "0.0.29", features = ["shell"] }
+ # the colour profile of the monitor showing the window (`win_screen_profile`)
+--- a/apps/lightcraft/src/main.rs
++++ b/apps/lightcraft/src/main.rs
+@@ -238,10 +238,6 @@
+         // app after this and the session's last writes (face data) still go out under the lock.
+         #[cfg(target_os = "macos")]
+         self.0.session.release_library_lock();
+-        // macOS only: the process ends below without dropping the app, so a ready update's helper
+-        // starts here. Elsewhere dropping the app starts it.
+-        #[cfg(target_os = "macos")]
+-        self.0.start_pending_update();
+         // Everything is saved and background work has stopped: a controlled quit is a clean exit.
+         // (On macOS this must come before the `exit(0)` below, which never returns.)
+         self.3.finish();
+@@ -423,13 +419,6 @@
+
+ fn main() -> eframe::Result {
+     let Some(arguments) = prepare_launch() else { return Ok(()) };
+-    // Windows: the update helper is a copy of this program started with `--finish-update`.
+-    #[cfg(windows)]
+-    if !launch_profile::current().is_nightly()
+-        && let Some(result) = craft_update::self_update::finish(&lightcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
+-    {
+-        std::process::exit(i32::from(result.is_err()));
+-    }
+     // First, so every start-up record is kept for the log file (`logging`).
+     let logger = logging::install();
+     // The crash log follows the profile: Nightly keeps it in <profile>/Settings, never in the shared
+@@ -598,10 +587,6 @@
+                 // HDR display: SDR unless the surface, platform and display all allow HDR
+                 hdr_display::report(cc.wgpu_render_state.as_ref().map(|r| r.target_format));
+                 let mut app = LightcraftApp::new(session, services(cc, app_log_file.as_deref()));
+-                // Nightly is updated by the Launcher, never by the app's own release feed.
+-                if !nightly {
+-                    app.set_startup_update_check(true);
+-                }
+                 if let Some(ui) = prefs {
+                     app.ui = ui;
+                 }
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -50,4 +50,3 @@
+ toml = "1"
+
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-craft-update = { workspace = true }
+--- a/crates/ui-egui/src/app/frame.rs
++++ b/crates/ui-egui/src/app/frame.rs
+@@ -1,6 +1,6 @@
+ use super::{
+     LightcraftApp, docking, drop_overlay, export_task, focus_scan, import, lightroom_import, merge, monotonic_ms, panels, pick, recheck, shortcuts,
+-    slideshow_export, state, sync, tasks, theme, updates_ui, widgets,
++    slideshow_export, state, sync, tasks, theme, widgets,
+ };
+ use crate::startup;
+
+@@ -94,7 +94,6 @@
+         tasks::poll(self, ctx);
+         // after the poll: a lookup that just finished is cleared, so photos queued meanwhile are looked up now
+         crate::lens_db::tick(self);
+-        updates_ui::tick(self, ctx);
+         self.tick_preview_builds(ctx);
+         self.save_status(ctx);
+         self.ai_mask_detail(ctx, now);
+@@ -294,7 +293,7 @@
+         // Recent-library checks and launch-list keys read focus/time/keys: they belong to the UI
+         // phase, not the hidden-capable `logic` tick (plan §4.5 / migration input contract).
+         panels::library_problem::logic(self, ctx);
+-        if self.fonts_ready && !updates_ui::blocks_input(self) {
++        if self.fonts_ready {
+             shortcuts::handle(self, ctx);
+         }
+     }
+@@ -461,7 +460,6 @@
+                 panels::notices::hide_background_pointer(&ctx);
+             }
+             panels::dialogs::show(self, &ctx, notice_blocks);
+-            updates_ui::show(self, &ctx);
+             panels::library_problem::show(self, &ctx, notice_blocks);
+             panels::toast(self, &ctx);
+             drop_overlay::show(self, &ctx);
+@@ -493,7 +491,6 @@
+             panels::notices::hide_background_pointer(&ctx);
+         }
+         panels::dialogs::show(self, &ctx, notice_blocks);
+-        updates_ui::show(self, &ctx);
+         panels::library_problem::show(self, &ctx, notice_blocks);
+         export_task::poll(self, &ctx);
+         slideshow_export::poll(self, &ctx);
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -6,7 +6,7 @@
+     MAX_PENDING_SHOTS, MAX_SHOT_BYTES, MAX_SHOT_TOTAL_BYTES, MAX_TEXTURE_SIDE, PendingGesture, PendingShot, Perf, Receiver, SCREEN_PROFILE,
+     SCREENSHOT_FALLBACK_MS, SCREENSHOT_SETTLE_MS, SHOT_FORCE_BUSY_MS, SHOT_SETTLE_FRAMES, SHOT_SETTLE_MS, Sender, Session, ShotGeometry,
+     TOAST_SECONDS, UiState, Value, docking, drop_overlay, export_task, focus_scan, frame_rate, headless, i18n, import, lightroom_import, menus,
+-    merge, panels, pick, recheck, render, shortcuts, slideshow_export, state, sync, tasks, theme, updates_ui, widgets,
++    merge, panels, pick, recheck, render, shortcuts, slideshow_export, state, sync, tasks, theme, widgets,
+ };
+
+ mod control;
+@@ -41,7 +41,6 @@
+             text_focus: false,
+             headless_host: false,
+             notices: vec![],
+-            updates_rt: Default::default(),
+             quit_prompt: None,
+             notice_input: Default::default(),
+             quit_confirmed: false,
+--- a/crates/ui-egui/src/dialogs.rs
++++ b/crates/ui-egui/src/dialogs.rs
+@@ -44,7 +44,6 @@
+ pub mod rules_editor;
+ pub mod settings;
+ pub mod slideshow_export;
+-pub mod updates_ui;
+
+ /// About dialog tabs: (widget id suffix, label). The credits come from `crate::credits`.
+ pub const ABOUT_TABS: &[(&str, &str)] = &[("about", "About"), ("contributors", "Contributors"), ("models", "Models")];
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -5,15 +5,6 @@
+ //! The same entry point serves menus, shortcuts, buttons and the control channel ([`control`]).
+ #![forbid(unsafe_code)]
+ #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+-
+-/// LightCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+-/// prompt shows both, and an AppImage's menu entry gets the icon.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.lightcraft.png")),
+-    accent: Some([0xf2, 0xa5, 0x16]),
+-    ..craft_update::suite::LIGHTCRAFT
+-};
+
+ pub mod brush_live;
+ pub mod canvas_keys;
+@@ -79,7 +70,6 @@
+ pub use dialogs::merge;
+ pub use dialogs::print_view;
+ pub use dialogs::slideshow_export;
+-pub use dialogs::updates_ui;
+ pub use menus::menu_level;
+ pub use menus::menubar;
+ pub use state::UiState;
+@@ -178,7 +168,6 @@
+     pub headless_host: bool,
+     /// Warnings to show one at a time (damaged settings files…, issue #103).
+     pub notices: Vec<String>,
+-    pub(crate) updates_rt: updates_ui::Runtime,
+     /// Quitting was stopped to ask first: changes couldn't be saved, or tasks are running.
+     pub quit_prompt: Option<QuitPrompt>,
+     /// Keyboard/focus/input state for the prompt above, including its one-frame creation barrier.
+--- a/crates/ui-egui/src/menus/menubar.rs
++++ b/crates/ui-egui/src/menus/menubar.rs
+@@ -335,7 +335,6 @@
+             "app.openLogFolder",
+             "@Debug",
+             "---",
+-            "app.checkForUpdates",
+             "app.about",
+         ],
+     ),
+@@ -428,7 +427,6 @@
+ fn host_supports(app: &LightcraftApp, id: &str) -> bool {
+     match id {
+         // Nightly is updated by the ArtCraft Launcher: the Help item would query the stable feed.
+-        "app.checkForUpdates" => !crate::channel::is_nightly(),
+         "file.backupLibrary" => app.services.backup_library.is_some(),
+         "file.restoreLibrary" => app.services.restore_library.is_some(),
+         "photo.restore" | "photo.deletePermanently" => selection_deleted(app),
+--- a/crates/ui-egui/src/menus/run.rs
++++ b/crates/ui-egui/src/menus/run.rs
+@@ -1468,7 +1468,6 @@
+             app.ui.dialog = Some(Dialog::About);
+             Ok(Value::Null)
+         }
+-        "app.checkForUpdates" => crate::updates_ui::check(app),
+         "photo.editInPhotoCraft" => edit_in(app, ctx, p, true),
+         "photo.editInExternal" => edit_in(app, ctx, p, false),
+         "photo.openOriginalInExternal" => open_original_in(app, ctx, p),
+--- a/crates/ui-egui/src/menus/ui_commands.rs
++++ b/crates/ui-egui/src/menus/ui_commands.rs
+@@ -265,7 +265,6 @@
+     // Settings ▸ Display
+     ("app.displayProfile", "Display Profile", None, ""),
+     ("app.about", "About LightCraft", None, "Help"),
+-    ("app.checkForUpdates", "Check for Updates…", None, "Help"),
+     ("app.systemInfo", "System Info…", None, "Help"),
+     ("app.openLogFolder", "Open Log Folder", None, "Help"),
+     // the frame-rate display (`frame_rate`): a debugging aid, never saved

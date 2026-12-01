@@ -1,0 +1,243 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -88,8 +88,6 @@
+ egui-wgpu = "0.37"
+ # Monotonic time on native and web (performance.now on wasm).
+ web-time = "1.1"
+-# craft-update: app-specific pretend versions apply to startup and manual checks.
+-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", features = ["ui"] }
+ rfd = "0.17"
+ arboard = { version = "3.6", default-features = false }
+
+--- a/apps/cadcraft/Cargo.toml
++++ b/apps/cadcraft/Cargo.toml
+@@ -41,7 +41,6 @@
+ zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
+
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-craft-update = { workspace = true }
+ rfd = { workspace = true }
+ sys-locale = "0.3"
+
+--- a/apps/cadcraft/src/main.rs
++++ b/apps/cadcraft/src/main.rs
+@@ -470,18 +470,6 @@
+     cadcraft_io::dwg_worker::use_own_worker();
+     // First, so every start-up record is captured; see `logging`.
+     let logger = logging::install();
+-    // The update helper relaunches this binary after a self-update; it runs and exits here. A
+-    // nightly build is updated by the Launcher only, so it never finishes a stable helper.
+-    #[cfg(not(target_arch = "wasm32"))]
+-    if !is_nightly()
+-        && let Some(done) = craft_update::self_update::finish(&cadcraft_ui_egui::UPDATE_APP, &arguments)
+-    {
+-        if let Err(e) = done {
+-            eprintln!("CADCraft update helper failed: {e}");
+-            std::process::exit(1);
+-        }
+-        return Ok(());
+-    }
+     // `--help` and `--version` print to standard output and exit 0. A usage error (an unknown or
+     // repeated flag, a missing or bad value, a bad CADCRAFT_CONTROL_PORT) names the argument on
+     // standard error and exits 2 before the window opens.
+@@ -660,10 +648,6 @@
+             // Autosave files (SAVEFILEPATH) default to `<settings dir>/autosave`.
+             if let Some(dir) = &vars.config_dir {
+                 app.enable_autosave(&dir.join("autosave"));
+-                // A nightly build is updated by the Launcher, never by the app's own update check.
+-                if !is_nightly() {
+-                    app.enable_update_check();
+-                }
+                 // Startup LISP (acad.lsp, acaddoc.lsp) is read from `<settings>/support`; the
+                 // folder is made so it is there to put them in.
+                 let support = dir.join("support");
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -36,7 +36,6 @@
+ web-time = { workspace = true }
+
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+-craft-update = { workspace = true }
+
+ [dev-dependencies]
+ # The workspace `egui` dependency enables `default_fonts` and `monochrome_emoji_fonts` in
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -7,15 +7,6 @@
+ //! right, layout tabs and drafting toggles in the status bar.
+ #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+ #![forbid(unsafe_code)]
+-
+-/// CADCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+-/// prompt shows both, and an AppImage's menu entry gets the icon.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.cadcraft.png")),
+-    accent: Some([0x3e, 0xa6, 0xe8]),
+-    ..craft_update::suite::CADCRAFT
+-};
+
+ pub mod aliasdlg;
+ pub mod animation;
+@@ -73,8 +64,6 @@
+ pub mod save_loss;
+ pub mod shortcut_menus;
+ pub mod theme;
+-#[cfg(not(target_arch = "wasm32"))]
+-pub mod updates_ui;
+ pub mod viewcube;
+ pub mod vpscale;
+ pub mod wblock;
+@@ -394,9 +383,6 @@
+     pub wblock: wblock::State,
+     /// A file dialog shown with [`Services::start_pick`]: its answer, and what to do with it.
+     pending_pick: Option<PendingPick>,
+-    /// The startup update check and its prompt (desktop; [`updates_ui`]).
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub updates_rt: updates_ui::Runtime,
+ }
+
+ impl CadApp {
+@@ -458,8 +444,6 @@
+             array_dlg: None,
+             bedit: bedit::State::default(),
+             wblock: wblock::State::default(),
+-            #[cfg(not(target_arch = "wasm32"))]
+-            updates_rt: updates_ui::Runtime::default(),
+             pending_pick: None,
+         }
+     }
+@@ -1027,8 +1011,6 @@
+         self.session.lisp_tick();
+         // Time-based and idempotent by its own deadline; keeps autosave alive while hidden.
+         self.autosave_tick(ctx);
+-        #[cfg(not(target_arch = "wasm32"))]
+-        updates_ui::tick(self, ctx);
+         if !self.synthetic.is_empty() || self.synthetic_injected {
+             request_paint_while_hidden(ctx);
+         }
+@@ -1232,8 +1214,6 @@
+             }
+         });
+         self.opening.show(ui.ctx());
+-        #[cfg(not(target_arch = "wasm32"))]
+-        updates_ui::show(self, ui.ctx());
+         dialogs::show(self, ui.ctx());
+         palettes::patterns::prompt_picker(self, ui.ctx());
+         closing::prompt(self, ui.ctx());
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -126,8 +126,6 @@
+     ("ui.dialog.qselect", "Quick Select...", &[], None),
+     ("ui.dialog.parameters", "Parameters Manager", &["Window", "Parameters Manager"], None),
+     ("ui.dialog.dsettings", "Drafting Settings...", &[], None),
+-    #[cfg(not(target_arch = "wasm32"))]
+-    ("ui.updates.check", "Check for Updates…", &["Help", "Check for Updates…"], None),
+     ("ui.dialog.about", "About CADCraft", &["Help", "About CADCraft"], None),
+     ("ui.dialog.commands", "Command Reference", &["Help", "CADCraft Help"], Some("F1")),
+     ("ui.toggle.history", "Command History", &["Window", "Command History"], Some("F2")),
+@@ -556,10 +554,6 @@
+             Ok(Value::Null)
+         }
+         #[cfg(not(target_arch = "wasm32"))]
+-        "ui.updates.check" => {
+-            crate::updates_ui::check_now(app);
+-            Ok(Value::Null)
+-        }
+         "ui.dialog.close" => {
+             app.ui.dialog = None;
+             Ok(Value::Null)
+--- a/crates/ui-egui/src/options/dialog.rs
++++ b/crates/ui-egui/src/options/dialog.rs
+@@ -581,11 +581,6 @@
+     // The web build is always the latest: there is nothing to check for there.
+     if !cfg!(target_arch = "wasm32") {
+         ui.add_space(6.0);
+-        let mut check = app.options.check_updates_at_start;
+-        if ui.checkbox(&mut check, crate::tl!("Check for updates when CADCraft starts")).changed() {
+-            changes.insert("checkUpdatesAtStart".into(), json!(check));
+-        }
+-        hint(ui, crate::tl!("Turned off, CADCraft never offers an update on its own; Help ▸ Check for Updates… still looks."));
+     }
+     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(RIGHT_CLICK), right_click));
+ }
+--- a/crates/ui-egui/src/options.rs
++++ b/crates/ui-egui/src/options.rs
+@@ -155,9 +155,6 @@
+     pub right_click_command: CommandClick,
+     /// The size of every menu, palette, dialog and the command line (1: the system's own).
+     pub interface_scale: f32,
+-    /// Look for a newer release when the app starts and offer to install it (desktop). Off,
+-    /// only Help ▸ Check for Updates… looks.
+-    pub check_updates_at_start: bool,
+ }
+
+ impl Default for UiOptions {
+@@ -173,7 +170,6 @@
+             right_click_edit: IdleClick::Menu,
+             right_click_command: CommandClick::Menu,
+             interface_scale: 1.0,
+-            check_updates_at_start: true,
+         }
+     }
+ }
+@@ -245,7 +241,6 @@
+     right_click_edit: Option<IdleClick>,
+     right_click_command: Option<CommandClick>,
+     interface_scale: Option<f32>,
+-    check_updates_at_start: Option<bool>,
+ }
+
+ fn color_param(key: &str, v: &Value) -> Result<Option<Color32>, String> {
+@@ -299,7 +294,6 @@
+         "rightClickCommand" => {
+             c.right_click_command = Some(CommandClick::parse(text()?).ok_or("rightClickCommand must be menu, enter or menuWithOptions")?)
+         }
+-        "checkUpdatesAtStart" => c.check_updates_at_start = Some(v.as_bool().ok_or("checkUpdatesAtStart must be true or false")?),
+         k if k.eq_ignore_ascii_case("SAVETIME") => {
+             let max = cadcraft_engine::autosave::MAX_SAVETIME;
+             let n = v
+@@ -345,7 +339,6 @@
+     m.insert("rightClickDefault".into(), json!(o.right_click_default.as_str()));
+     m.insert("rightClickEdit".into(), json!(o.right_click_edit.as_str()));
+     m.insert("rightClickCommand".into(), json!(o.right_click_command.as_str()));
+-    m.insert("checkUpdatesAtStart".into(), json!(o.check_updates_at_start));
+     m
+ }
+
+@@ -423,9 +416,6 @@
+         app.options.time_sensitive_right_click = b;
+     }
+     apply_right_click(&mut app.options, &ui);
+-    if let Some(b) = ui.check_updates_at_start {
+-        app.options.check_updates_at_start = b;
+-    }
+     Ok(report(app))
+ }
+
+@@ -495,7 +485,6 @@
+             "rightClickEdit": self.options.right_click_edit.as_str(),
+             "rightClickCommand": self.options.right_click_command.as_str(),
+             "interfaceScale": self.options.interface_scale,
+-            "checkUpdatesAtStart": self.options.check_updates_at_start,
+         })
+         .to_string()
+     }
+@@ -528,7 +517,6 @@
+             "rightClickEdit",
+             "rightClickCommand",
+             "interfaceScale",
+-            "checkUpdatesAtStart",
+         ] {
+             if let Some(value) = v.get(key) {
+                 let _ = parse_ui(key, value, &mut c);
+@@ -556,9 +544,6 @@
+         apply_right_click(&mut self.options, &c);
+         if let Some(n) = c.interface_scale {
+             self.options.interface_scale = n;
+-        }
+-        if let Some(b) = c.check_updates_at_start {
+-            self.options.check_updates_at_start = b;
+         }
+     }
+ }
