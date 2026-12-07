@@ -1,24 +1,30 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 68bdfce..6a4bb3b 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -40,8 +40,6 @@
+@@ -40,8 +40,6 @@ craft-font-catalog = { version = "0.1.0", git = "https://github.com/storytold/cr
  # The craft-fonts manifest parser and `EmbeddedFace`, the face table the interface font stack takes; already in the
  # tree through craft-ui.
- craft-fonts-build = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "0a6e42b80bfd586aee6ee1144aa98cf1ea37a844" }
+ craft-fonts-build = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "9888a585552d872ec94734daf064f96a0a25c41e" }
 -# craft-update: app-specific pretend versions apply to startup and manual checks.
--craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "0a6e42b80bfd586aee6ee1144aa98cf1ea37a844", features = ["ui"] }
- craft-pdf = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "0a6e42b80bfd586aee6ee1144aa98cf1ea37a844", features = ["cos", "crypt", "filters", "fonts"] }
+-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "9888a585552d872ec94734daf064f96a0a25c41e", features = ["ui"] }
+ craft-pdf = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "9888a585552d872ec94734daf064f96a0a25c41e", features = ["cos", "crypt", "filters", "fonts"] }
  # The writers the Word and RTF exports map onto (storytold/craft-libs#793), at storytold/craft-libs#1467:
  # its font and colour lookups take constant time, as PdfCraft's own writer did. craft-rtf, craft-wordmodel and
+diff --git a/apps/pdfcraft/Cargo.toml b/apps/pdfcraft/Cargo.toml
+index 7337086..3d6a1e0 100644
 --- a/apps/pdfcraft/Cargo.toml
 +++ b/apps/pdfcraft/Cargo.toml
-@@ -77,4 +77,3 @@
+@@ -77,4 +77,3 @@ winit = { version = "0.30", default-features = false }
  winresource = "0.1"
-
+ 
  [target.'cfg(windows)'.dependencies]
 -craft-update = { workspace = true }
+diff --git a/apps/pdfcraft/src/main.rs b/apps/pdfcraft/src/main.rs
+index 24becc3..9f1cac0 100644
 --- a/apps/pdfcraft/src/main.rs
 +++ b/apps/pdfcraft/src/main.rs
-@@ -259,13 +259,6 @@
+@@ -264,13 +264,6 @@ fn main() -> eframe::Result {
      // aws-lc detects the CPU's features here, where it used to before `main` (`init_crypto`).
      pdfcraft_engine::sign::init_crypto();
      let Some(raw_args) = prepare_launch() else { return Ok(()) };
@@ -32,37 +38,43 @@
      // First, so the panic hook and every start-up warning are recorded.
      let logger = craft::platform::logs::install(craft::platform::logs::LogNames::new("pdfcraft"));
      if let Some(value) = pdfcraft_platform::crypto_env::dropped() {
-@@ -660,7 +653,6 @@
-         if let Some(window) = cc.winit_window() {
+@@ -717,7 +710,6 @@ fn app_creator<'a>(
+             }));
              set_taskbar_icon(window);
          }
 -        app.set_startup_update_check(!is_nightly());
          app.printer_source = Some(pdfcraft_ui_egui::system_printers());
          app.two_sided_source = Some(pdfcraft_ui_egui::system_two_sided());
          app.os_key_store_ids = cfg!(any(target_os = "macos", target_os = "windows"));
+diff --git a/apps/pdfcraft/src/startup.rs b/apps/pdfcraft/src/startup.rs
+index ebef8ff..fc422ad 100644
 --- a/apps/pdfcraft/src/startup.rs
 +++ b/apps/pdfcraft/src/startup.rs
-@@ -102,7 +102,6 @@
-     let services = pdfcraft_ui_egui::AppServices::new(
+@@ -103,7 +103,6 @@ pub(crate) fn test_app() -> PdfCraftApp {
          Wake::none(),
          clipboard,
--        None,
          None,
+-        None,
          FileIntake::new(Wake::none()).0,
          FileWatch::new(Wake::none()).inline(),
+     );
+diff --git a/crates/engine/src/commands.rs b/crates/engine/src/commands.rs
+index f41cbdc..f9f1bff 100644
 --- a/crates/engine/src/commands.rs
 +++ b/crates/engine/src/commands.rs
-@@ -454,7 +454,6 @@
+@@ -469,7 +469,6 @@ pub const COMMANDS: &[CommandSpec] = &[
      c("help.app_page", "PdfCraft web page", HELP, None, Nothing, "globe"),
      c("help.github", "PdfCraft on GitHub", HELP, None, Nothing, "code-xml"),
      c("help.website", "ArtCraft website", HELP, None, Nothing, "open"),
 -    c("help.check_updates", "Check for updates…", HELP, None, Nothing, "cloud"),
      c("help.about", "About PdfCraft", HELP, None, Nothing, "info"),
  ];
-
+ 
+diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
+index eb9102e..633e788 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
-@@ -60,7 +60,7 @@
+@@ -60,7 +60,7 @@ skrifa = "0.44"
  # Help ▸ Check for updates: the facade's update crate builds only natively. The file service and the save flow
  # (`dialogs`) sit on rfd's blocking panels and threads, so they are native too; the web saves through the
  # platform's BrowserFiles (`editing/save.rs`).
@@ -71,80 +83,19 @@
  # Control-channel tokens.
  getrandom = "0.4"
  # Create ▸ Clipboard (images; already in the tree through egui-winit).
-@@ -117,7 +117,6 @@
+@@ -117,7 +117,6 @@ xattr = "1.6"
  [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
  # `Updater::ready_for_tests` (through the facade): an updater whose update has installed, for the
  # Restart to Update screen tests.
 -craft-update = { workspace = true, features = ["screen-testing"] }
-
+ 
  [target.'cfg(target_os = "linux")'.dev-dependencies]
  tempfile = "3.27"
---- a/crates/ui-egui/src/app/control.rs
-+++ b/crates/ui-egui/src/app/control.rs
-@@ -44,9 +44,6 @@
-             }
-             ("show_page_edge_shadows", _) => {
-                 self.show_page_edge_shadows = value.parse::<bool>().map_err(|_| "show_page_edge_shadows must be true or false")?;
--            }
--            ("update_check_at_start", _) => {
--                self.update_check_at_start = value.parse::<bool>().map_err(|_| "update_check_at_start must be true or false")?;
-             }
-             ("scroll_speed", _) => {
-                 self.scroll_speed = scroll_speed::ScrollSpeed::parse(value).ok_or("scroll_speed must be slow, normal, or fast")?;
---- a/crates/ui-egui/src/app/prefs.rs
-+++ b/crates/ui-egui/src/app/prefs.rs
-@@ -139,7 +139,6 @@
-             last_views: json_text(&self.last_views_to_save()),
-             system_title_bar: Some(self.title_bar_choice == TitleBarPref::System),
-             reload_changed_files: Some(self.reload_changed_files),
--            update_check_at_start: Some(self.update_check_at_start),
-             show_secured_notice: Some(self.show_secured_notice),
-             text_links: Some(self.text_links),
-             pinned_folders: json_text(&self.pinned.folders),
-@@ -344,9 +343,6 @@
-         if let Some(on) = s.reload_changed_files {
-             self.reload_changed_files = on;
-         }
--        if let Some(on) = s.update_check_at_start {
--            self.update_check_at_start = on;
--        }
-         if let Some(on) = s.show_secured_notice {
-             self.show_secured_notice = on;
-         }
---- a/crates/ui-egui/src/app/reload.rs
-+++ b/crates/ui-egui/src/app/reload.rs
-@@ -226,8 +226,8 @@
-             let host = Arc::new(Host::builder(info).jobs(jobs.clone()).files(Arc::new(NoPickFiles::default())).build());
-             let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
-             let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
--            // PLAN: assumed `AppServices::new(wake, clipboard, recovery_dir, update_source, intake, watch)` (L-207, pdf-hub-w1)
--            let services = crate::AppServices::new(Wake::none(), clipboard, None, None, intake, FileWatch::new(Wake::none()).inline());
-+            // PLAN: assumed `AppServices::new(wake, clipboard, recovery_dir, intake, watch)` (L-207, pdf-hub-w1)
-+            let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, FileWatch::new(Wake::none()).inline());
-             let path = path.to_owned();
-             let h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
-                 crate::PdfCraftApp::install_runtime(&cc.egui_ctx);
---- a/crates/ui-egui/src/app/settings.rs
-+++ b/crates/ui-egui/src/app/settings.rs
-@@ -22,7 +22,6 @@
-     pub last_views: Option<String>,
-     pub system_title_bar: Option<bool>,
-     pub reload_changed_files: Option<bool>,
--    pub update_check_at_start: Option<bool>,
-     pub show_secured_notice: Option<bool>,
-     pub text_links: Option<bool>,
-     /// JSON text: the pinned folders.
-@@ -565,7 +564,6 @@
-             last_views: r.text("last_views"),
-             system_title_bar: r.bool("system_title_bar"),
-             reload_changed_files: r.bool("reload_changed_files"),
--            update_check_at_start: r.bool("update_check_at_start"),
-             show_secured_notice: r.bool("show_secured_notice"),
-             text_links: r.bool("text_links"),
-             pinned_folders: r.text("pinned_folders"),
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index d5ff9df..de82b50 100644
 --- a/crates/ui-egui/src/app.rs
 +++ b/crates/ui-egui/src/app.rs
-@@ -2,7 +2,7 @@
+@@ -2,7 +2,7 @@ use super::state::{DocumentCopyJob, LeftPanel, LinkOrigin, Mode, PasswordPrompt,
  #[cfg(not(target_arch = "wasm32"))]
  use super::state::{OpenOutcome, OpenRequest, PendingRemoteLink};
  #[cfg(not(target_arch = "wasm32"))]
@@ -153,17 +104,17 @@
  use super::{
      CommentClip, DocId, DocView, PdfCraftApp, PrintDraft, PropsTab, RedactPrefs, RedactSearchDraft, Session, a11y_ui, actions_ui, canvas, chrome,
      combine_ui, comments, content_ui, dialogs, edit_text_ui, export_ui, fill_sign, i18n, measure_ui, object_ui, ocr_ui, ocr_verify, panes, persist,
-@@ -44,9 +44,6 @@
+@@ -48,9 +48,6 @@ pub(crate) use clipboard::{ObjectClipMark, copy_refused, print_refused};
  pub(crate) use files::same_file;
  pub(crate) use prefs::{MAX_AUTHOR_CHARS, date_text_for_pdf};
-
+ 
 -/// Where the update check asks for the newest release, in place of GitHub (tests).
 -#[cfg(not(target_arch = "wasm32"))]
 -pub type UpdateSource = craft::update::updater::CheckSource;
-
+ 
  /// The services [`PdfCraftApp::with_host`] builds the app over: the real ones from
  /// [`AppServices::system`], or a test's (`Wake::none()`, an inline watch).
-@@ -54,8 +51,6 @@
+@@ -58,8 +55,6 @@ pub struct AppServices {
      wake: Wake,
      clipboard: Clipboard,
      recovery_dir: Option<PathBuf>,
@@ -172,8 +123,8 @@
      intake: FileIntake,
      #[cfg(not(target_arch = "wasm32"))]
      watch: craft::platform::watch::FileWatch<DocId>,
-@@ -63,42 +58,22 @@
-
+@@ -67,44 +62,24 @@ pub struct AppServices {
+ 
  impl AppServices {
      /// `wake` asks for a frame; `recovery_dir` is where autosaves go (`None`: autosave off);
 -    /// `update_source` answers the update check in place of GitHub (`None`: GitHub); `intake`
@@ -205,18 +156,20 @@
              #[cfg(not(target_arch = "wasm32"))]
              watch: reload::document_watch(watch),
          }
--    }
--
+     }
+ 
 -    /// These services with `updater` in place of the one over the update source: an updater
 -    /// whose update has already installed (craft-update's `Updater::ready_for_tests`).
 -    #[cfg(not(target_arch = "wasm32"))]
 -    pub fn with_updater(mut self, updater: craft::update::updater::Updater) -> Self {
 -        self.updater = updater;
 -        self
-     }
-
+-    }
+-
      /// The desktop's or the browser's own services, waking `ctx`, reading the files to open from
-@@ -109,7 +84,7 @@
+     /// `intake`.
+     pub fn system(ctx: &egui::Context, intake: FileIntake) -> Self {
+@@ -113,7 +88,7 @@ impl AppServices {
          {
              let clipboard = Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
              let watch = craft::platform::watch::FileWatch::new(wake.clone());
@@ -225,7 +178,7 @@
          }
          #[cfg(target_arch = "wasm32")]
          {
-@@ -197,7 +172,6 @@
+@@ -201,7 +176,6 @@ impl PdfCraftApp {
              Wake::none(),
              Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
              None,
@@ -233,7 +186,7 @@
              FileIntake::new(Wake::none()).0,
              craft::platform::watch::FileWatch::new(Wake::none()).inline(),
          );
-@@ -220,8 +194,6 @@
+@@ -224,8 +198,6 @@ impl PdfCraftApp {
              wake,
              clipboard,
              recovery_dir,
@@ -242,7 +195,7 @@
              intake,
              #[cfg(not(target_arch = "wasm32"))]
              watch,
-@@ -344,9 +316,6 @@
+@@ -352,9 +324,6 @@ impl PdfCraftApp {
              fill_text_border_color: None,
              fill_text_border_shape: pdfcraft_engine::BorderShape::Rectangle,
              fill_text_default: fill_sign::TextBorder::NONE,
@@ -252,15 +205,15 @@
              printer_source: None,
              options_source: None,
              default_paper_source: None,
-@@ -368,7 +337,6 @@
+@@ -377,7 +346,6 @@ impl PdfCraftApp {
              last_session: Default::default(),
              session_keeper: Default::default(),
              reload_changed_files: true,
 -            update_check_at_start: true,
              at_exit: None,
-             show_secured_notice: true,
-             text_links: true,
-@@ -713,7 +681,6 @@
+             #[cfg(target_os = "windows")]
+             save_window_placement: None,
+@@ -737,7 +705,6 @@ impl eframe::App for PdfCraftApp {
      fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
          #[cfg(not(target_arch = "wasm32"))]
          if !crate::settings::is_nightly() {
@@ -268,7 +221,7 @@
          }
          if let Some(at_exit) = self.at_exit.take() {
              at_exit();
-@@ -727,8 +694,6 @@
+@@ -751,8 +718,6 @@ impl eframe::App for PdfCraftApp {
      /// every open tab, keeps running; see `frame_guard`.
      fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
          self.begin_logic();
@@ -277,19 +230,82 @@
          self.guarded_frame(ctx, |app| app.logic_unguarded(ctx));
          self.run_close_path(ctx);
      }
+diff --git a/crates/ui-egui/src/app/control.rs b/crates/ui-egui/src/app/control.rs
+index e99a28a..c45b2f7 100644
+--- a/crates/ui-egui/src/app/control.rs
++++ b/crates/ui-egui/src/app/control.rs
+@@ -52,9 +52,6 @@ impl PdfCraftApp {
+                     _ => return Err("rulers must be on or off".into()),
+                 };
+             }
+-            ("update_check_at_start", _) => {
+-                self.update_check_at_start = value.parse::<bool>().map_err(|_| "update_check_at_start must be true or false")?;
+-            }
+             ("scroll_speed", _) => {
+                 self.scroll_speed = scroll_speed::ScrollSpeed::parse(value).ok_or("scroll_speed must be slow, normal, or fast")?;
+             }
+diff --git a/crates/ui-egui/src/app/prefs.rs b/crates/ui-egui/src/app/prefs.rs
+index 5d20f29..5496580 100644
+--- a/crates/ui-egui/src/app/prefs.rs
++++ b/crates/ui-egui/src/app/prefs.rs
+@@ -139,7 +139,6 @@ impl PdfCraftApp {
+             last_views: json_text(&self.last_views_to_save()),
+             system_title_bar: Some(self.title_bar_choice == TitleBarPref::System),
+             reload_changed_files: Some(self.reload_changed_files),
+-            update_check_at_start: Some(self.update_check_at_start),
+             show_secured_notice: Some(self.show_secured_notice),
+             text_links: Some(self.text_links),
+             pinned_folders: json_text(&self.pinned.folders),
+@@ -346,9 +345,6 @@ impl PdfCraftApp {
+         if let Some(on) = s.reload_changed_files {
+             self.reload_changed_files = on;
+         }
+-        if let Some(on) = s.update_check_at_start {
+-            self.update_check_at_start = on;
+-        }
+         if let Some(on) = s.show_secured_notice {
+             self.show_secured_notice = on;
+         }
+diff --git a/crates/ui-egui/src/app/reload.rs b/crates/ui-egui/src/app/reload.rs
+index 657cf8a..2597a0e 100644
+--- a/crates/ui-egui/src/app/reload.rs
++++ b/crates/ui-egui/src/app/reload.rs
+@@ -226,8 +226,8 @@ mod tests {
+             let host = Arc::new(Host::builder(info).jobs(jobs.clone()).files(Arc::new(NoPickFiles::default())).build());
+             let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
+             let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+-            // PLAN: assumed `AppServices::new(wake, clipboard, recovery_dir, update_source, intake, watch)` (L-207, pdf-hub-w1)
+-            let services = crate::AppServices::new(Wake::none(), clipboard, None, None, intake, FileWatch::new(Wake::none()).inline());
++            // PLAN: assumed `AppServices::new(wake, clipboard, recovery_dir, intake, watch)` (L-207, pdf-hub-w1)
++            let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, FileWatch::new(Wake::none()).inline());
+             let path = path.to_owned();
+             let h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+                 crate::PdfCraftApp::install_runtime(&cc.egui_ctx);
+diff --git a/crates/ui-egui/src/app/settings.rs b/crates/ui-egui/src/app/settings.rs
+index e35c075..6750d15 100644
+--- a/crates/ui-egui/src/app/settings.rs
++++ b/crates/ui-egui/src/app/settings.rs
+@@ -22,7 +22,6 @@ pub struct Layout {
+     pub last_views: Option<String>,
+     pub system_title_bar: Option<bool>,
+     pub reload_changed_files: Option<bool>,
+-    pub update_check_at_start: Option<bool>,
+     pub show_secured_notice: Option<bool>,
+     pub text_links: Option<bool>,
+     /// JSON text: the pinned folders.
+@@ -610,7 +609,6 @@ pub fn import_json(text: &str) -> (PdfCraftSettings, Vec<SectionError>) {
+             last_views: r.text("last_views"),
+             system_title_bar: r.bool("system_title_bar"),
+             reload_changed_files: r.bool("reload_changed_files"),
+-            update_check_at_start: r.bool("update_check_at_start"),
+             show_secured_notice: r.bool("show_secured_notice"),
+             text_links: r.bool("text_links"),
+             pinned_folders: r.text("pinned_folders"),
+diff --git a/crates/ui-egui/src/canvas/image_pick.rs b/crates/ui-egui/src/canvas/image_pick.rs
+index 555a116..e987424 100644
 --- a/crates/ui-egui/src/canvas/image_pick.rs
 +++ b/crates/ui-egui/src/canvas/image_pick.rs
-@@ -183,7 +183,6 @@
-                 let services = crate::AppServices::new(
-                     Wake::none(),
-                     craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
--                    None,
-                     None,
-                     craft::platform::open::FileIntake::new(Wake::none()).0,
-                     craft::platform::watch::FileWatch::new(Wake::none()).inline(),
---- a/crates/ui-egui/src/canvas/pictures.rs
-+++ b/crates/ui-egui/src/canvas/pictures.rs
-@@ -306,7 +306,6 @@
+@@ -184,7 +184,6 @@ mod picture_tests {
                      Wake::none(),
                      craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
                      None,
@@ -297,9 +313,23 @@
                      craft::platform::open::FileIntake::new(Wake::none()).0,
                      craft::platform::watch::FileWatch::new(Wake::none()).inline(),
                  );
+diff --git a/crates/ui-egui/src/canvas/pictures.rs b/crates/ui-egui/src/canvas/pictures.rs
+index 32df7d6..9ae3d7b 100644
+--- a/crates/ui-egui/src/canvas/pictures.rs
++++ b/crates/ui-egui/src/canvas/pictures.rs
+@@ -324,7 +324,6 @@ mod tests {
+                     Wake::none(),
+                     craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
+                     None,
+-                    None,
+                     craft::platform::open::FileIntake::new(Wake::none()).0,
+                     craft::platform::watch::FileWatch::new(Wake::none()).inline(),
+                 );
+diff --git a/crates/ui-egui/src/commands.rs b/crates/ui-egui/src/commands.rs
+index 76729bd..91d2226 100644
 --- a/crates/ui-egui/src/commands.rs
 +++ b/crates/ui-egui/src/commands.rs
-@@ -475,7 +475,6 @@
+@@ -476,7 +476,6 @@ impl PdfCraftApp {
              "optimize.reduce" => self.reduce_file_size(ctx),
              "help.shortcuts" => self.open_shortcuts(ctx),
              "help.about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
@@ -307,9 +337,11 @@
              _ => return None,
          }
          Some(true)
+diff --git a/crates/ui-egui/src/dialogs/preferences.rs b/crates/ui-egui/src/dialogs/preferences.rs
+index 9544833..1f066e0 100644
 --- a/crates/ui-egui/src/dialogs/preferences.rs
 +++ b/crates/ui-egui/src/dialogs/preferences.rs
-@@ -67,7 +67,6 @@
+@@ -67,7 +67,6 @@ struct PrefsDraft {
      reopen_last_session: bool,
      restore_last_view: bool,
      reload_changed_files: bool,
@@ -317,7 +349,7 @@
      show_secured_notice: bool,
      recent_limit: usize,
      system_title_bar: bool,
-@@ -103,7 +102,6 @@
+@@ -105,7 +104,6 @@ impl PrefsDraft {
              reopen_last_session: app.reopen_last_session,
              restore_last_view: app.restore_last_view,
              reload_changed_files: app.reload_changed_files,
@@ -325,7 +357,7 @@
              show_secured_notice: app.show_secured_notice,
              recent_limit: app.recent_limit,
              system_title_bar: app.title_bar_choice == TitleBarPref::System,
-@@ -144,7 +142,6 @@
+@@ -147,7 +145,6 @@ impl PrefsDraft {
              reopen_last_session: false,
              restore_last_view: true,
              reload_changed_files: true,
@@ -333,7 +365,7 @@
              show_secured_notice: true,
              recent_limit: crate::RECENT_FILES_DEFAULT,
              system_title_bar: false,
-@@ -428,7 +425,6 @@
+@@ -432,7 +429,6 @@ impl PreferencesModel for Prefs<'_> {
              ("general.reopen", PrefValue::Bool(v)) => d.reopen_last_session = v,
              ("general.restore_view", PrefValue::Bool(v)) => d.restore_last_view = v,
              ("general.reload", PrefValue::Bool(v)) => d.reload_changed_files = v,
@@ -341,7 +373,7 @@
              ("general.secured_notice", PrefValue::Bool(v)) => d.show_secured_notice = v,
              ("general.recent", PrefValue::Int(v)) => d.recent_limit = usize::try_from(v).unwrap_or(0).min(crate::RECENT_FILES_MAX),
              ("general.title_bar", PrefValue::Bool(v)) => d.system_title_bar = v,
-@@ -549,7 +545,6 @@
+@@ -555,7 +551,6 @@ impl PreferencesModel for Prefs<'_> {
                  d.reopen_last_session = fresh.reopen_last_session;
                  d.restore_last_view = fresh.restore_last_view;
                  d.reload_changed_files = fresh.reload_changed_files;
@@ -349,7 +381,7 @@
                  d.show_secured_notice = fresh.show_secured_notice;
                  d.recent_limit = fresh.recent_limit;
                  d.system_title_bar = fresh.system_title_bar;
-@@ -627,7 +622,6 @@
+@@ -637,7 +632,6 @@ impl PreferencesDraft for Prefs<'_> {
          self.app.reopen_last_session = d.reopen_last_session;
          self.app.restore_last_view = d.restore_last_view;
          self.app.reload_changed_files = d.reload_changed_files;
@@ -357,7 +389,7 @@
          self.app.show_secured_notice = d.show_secured_notice;
          self.app.recent_limit = d.recent_limit;
          self.app.recent.truncate(d.recent_limit);
-@@ -715,7 +709,6 @@
+@@ -726,7 +720,6 @@ impl Prefs<'_> {
                  RowKind::Bool(d.restore_last_view),
              ));
              rows.push(RowSpec::new("general.reload", tl!("Reload documents when their files change on disk"), RowKind::Bool(d.reload_changed_files)));
@@ -365,9 +397,11 @@
          }
          rows.push(RowSpec::new("general.secured_notice", tl!("Show a notice when a document is secured"), RowKind::Bool(d.show_secured_notice)));
          #[cfg(not(target_arch = "wasm32"))]
+diff --git a/crates/ui-egui/src/dialogs/word_count_ui.rs b/crates/ui-egui/src/dialogs/word_count_ui.rs
+index e9b66ed..555ed8f 100644
 --- a/crates/ui-egui/src/dialogs/word_count_ui.rs
 +++ b/crates/ui-egui/src/dialogs/word_count_ui.rs
-@@ -218,7 +218,7 @@
+@@ -218,7 +218,7 @@ mod tests {
          let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
          let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
          let watch = craft::platform::watch::FileWatch::new(Wake::none());
@@ -375,21 +409,25 @@
 +        let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch);
          PdfCraftApp::with_host(Arc::new(host), services)
      }
-
+ 
+diff --git a/crates/ui-egui/src/editing/close.rs b/crates/ui-egui/src/editing/close.rs
+index 828a10d..f84e99b 100644
 --- a/crates/ui-egui/src/editing/close.rs
 +++ b/crates/ui-egui/src/editing/close.rs
-@@ -392,7 +392,7 @@
+@@ -392,7 +392,7 @@ mod tests {
          let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
          let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
          let watch = craft::platform::watch::FileWatch::new(wake.clone());
 -        PdfCraftApp::with_host(Arc::new(host), crate::AppServices::new(wake, clipboard, None, None, intake, watch))
 +        PdfCraftApp::with_host(Arc::new(host), crate::AppServices::new(wake, clipboard, None, intake, watch))
      }
-
+ 
      /// The window's close is held, and the quit question asked, while a document has unsaved
+diff --git a/crates/ui-egui/src/editing/tests.rs b/crates/ui-egui/src/editing/tests.rs
+index 97446c2..5e67790 100644
 --- a/crates/ui-egui/src/editing/tests.rs
 +++ b/crates/ui-egui/src/editing/tests.rs
-@@ -32,7 +32,7 @@
+@@ -32,7 +32,7 @@ fn shown_with_picks() -> (Harness<'static, crate::PdfCraftApp>, Arc<ScriptedFile
      let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
      let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
      let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
@@ -398,9 +436,11 @@
      let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |cc| {
          crate::PdfCraftApp::install_runtime(&cc.egui_ctx);
          {
+diff --git a/crates/ui-egui/src/frame_guard.rs b/crates/ui-egui/src/frame_guard.rs
+index b038636..2e0a31d 100644
 --- a/crates/ui-egui/src/frame_guard.rs
 +++ b/crates/ui-egui/src/frame_guard.rs
-@@ -154,7 +154,7 @@
+@@ -154,7 +154,7 @@ mod tests {
          let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
          let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
          let watch = craft::platform::watch::FileWatch::new(wake.clone());
@@ -409,13 +449,14 @@
          let info = craft::host::AppInfo { id: "pdfcraft", name: "PdfCraft", version: "0" };
          PdfCraftApp::with_host(std::sync::Arc::new(craft::host::Host::builder(info).build()), services)
      }
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 8a35f51..0296d28 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
-@@ -8,15 +8,6 @@
- #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+@@ -9,15 +9,6 @@
  // The settings object in `persist` is one `json!` literal past the default limit of 128.
  #![recursion_limit = "256"]
--
+ 
 -/// PdfCraft as craft-update knows it, with its 128 px icon and accent colour: the update
 -/// prompt shows both, and an AppImage's menu entry gets the icon.
 -#[cfg(not(target_arch = "wasm32"))]
@@ -424,19 +465,20 @@
 -    accent: Some([0xb7, 0x02, 0x28]),
 -    ..craft::update::suite::PDFCRAFT
 -};
-
+-
  /// PdfCraft as the framework's services know it (the host, About, recovery).
  pub const APP_INFO: craft::host::AppInfo = craft::host::AppInfo { id: "pdfcraft", name: "PdfCraft", version: env!("CARGO_PKG_VERSION") };
-@@ -71,8 +62,6 @@
+ 
+@@ -71,8 +62,6 @@ pub mod viewer_prefs;
  use pdfcraft_engine::{DocId, Session};
-
+ 
  pub use app::AppServices;
 -#[cfg(not(target_arch = "wasm32"))]
 -pub use app::UpdateSource;
  pub use canvas::DocView;
-
+ 
  /// Smallest window the shell is laid out for, in egui points (logical pixels, so the OS scale
-@@ -384,11 +373,6 @@
+@@ -392,11 +381,6 @@ pub struct PdfCraftApp {
      /// The border new Fill & Sign text starts each launch with, kept across launches: what Make
      /// Current Properties Default last took from typed text (none at first).
      pub fill_text_default: fill_sign::TextBorder,
@@ -448,7 +490,7 @@
      /// Lists the Print dialog's printers in the background (the desktop app sets it; see
      /// [`PrinterSource`]).
      pub printer_source: Option<PrinterSource>,
-@@ -435,9 +419,6 @@
+@@ -445,9 +429,6 @@ pub struct PdfCraftApp {
      session_keeper: craft::platform::session::SessionKeeper,
      /// Preferences: reload a document when its file changes on disk (#431).
      pub reload_changed_files: bool,
@@ -457,10 +499,25 @@
 -    pub update_check_at_start: bool,
      /// Optional host cleanup invoked once in `eframe::App::on_exit` (e.g. Nightly session record).
      pub at_exit: Option<Box<dyn FnOnce()>>,
-     /// Preferences: tell the user, above the pages, that a document is secured (its security
+     /// Preserve the normal Win32 placement if eframe saved a minimized window.
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index 45b2f02..0934195 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -219,7 +219,7 @@ const SIGN: &[&str] = &[
+ ];
+ const WINDOW: &[&str] = &["view.next_tab", "view.previous_tab"];
+ const HELP: &[&str] =
+-    &["help.shortcuts", SEP, "help.app_page", "help.github", "help.website", "help.discord", SEP, "help.check_updates", SEP, "help.about"];
++    &["help.shortcuts", SEP, "help.app_page", "help.github", "help.website", "help.discord", SEP, "help.about"];
+ 
+ /// Where the menu bar lists command `id`: the English titles of its menu and submenu, top menu first,
+ /// as [`MenuBar`] builds them. The shortcuts window groups its rows by them. `None` for a command
+diff --git a/crates/ui-egui/src/menus/tab_context.rs b/crates/ui-egui/src/menus/tab_context.rs
+index 486999b..2e10fa8 100644
 --- a/crates/ui-egui/src/menus/tab_context.rs
 +++ b/crates/ui-egui/src/menus/tab_context.rs
-@@ -178,7 +178,7 @@
+@@ -178,7 +178,7 @@ mod tests {
          let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
          let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
          let watch = craft::platform::watch::FileWatch::new(wake.clone());
@@ -469,20 +526,11 @@
          let mut app = PdfCraftApp::with_host(Arc::new(host), services);
          app.set_option(&egui::Context::default(), "language", "en").unwrap();
          app
---- a/crates/ui-egui/src/menus.rs
-+++ b/crates/ui-egui/src/menus.rs
-@@ -217,7 +217,7 @@
- ];
- const WINDOW: &[&str] = &["view.next_tab", "view.previous_tab"];
- const HELP: &[&str] =
--    &["help.shortcuts", SEP, "help.app_page", "help.github", "help.website", "help.discord", SEP, "help.check_updates", SEP, "help.about"];
-+    &["help.shortcuts", SEP, "help.app_page", "help.github", "help.website", "help.discord", SEP, "help.about"];
-
- /// Where the menu bar lists command `id`: the English titles of its menu and submenu, top menu first,
- /// as [`MenuBar`] builds them. The shortcuts window groups its rows by them. `None` for a command
+diff --git a/crates/ui-egui/src/persist/recovery.rs b/crates/ui-egui/src/persist/recovery.rs
+index cd4c95b..508ada4 100644
 --- a/crates/ui-egui/src/persist/recovery.rs
 +++ b/crates/ui-egui/src/persist/recovery.rs
-@@ -357,7 +357,7 @@
+@@ -357,7 +357,7 @@ mod idle_tests {
          let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
          let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
          let watch = craft::platform::watch::FileWatch::new(wake.clone());
@@ -490,10 +538,24 @@
 +        let services = crate::AppServices::new(wake, clipboard, recovery.map(Path::to_path_buf), intake, watch);
          (PdfCraftApp::with_host(Arc::new(host), services), files, jobs)
      }
-
+ 
+diff --git a/crates/ui-egui/src/platform.rs b/crates/ui-egui/src/platform.rs
+index b2bd2e9..cdadc75 100644
+--- a/crates/ui-egui/src/platform.rs
++++ b/crates/ui-egui/src/platform.rs
+@@ -3,7 +3,6 @@ pub(super) mod macos_association;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub(super) mod open_worker;
+ pub mod ui_scale;
+-pub mod updates;
+ 
+ /// Wall time for comparing PDF and filesystem timestamps on desktop and in the browser.
+ pub(super) fn wall_time() -> std::time::SystemTime {
+diff --git a/crates/ui-egui/src/platform/open_worker/tests.rs b/crates/ui-egui/src/platform/open_worker/tests.rs
+index 893d3ac..964b922 100644
 --- a/crates/ui-egui/src/platform/open_worker/tests.rs
 +++ b/crates/ui-egui/src/platform/open_worker/tests.rs
-@@ -107,7 +107,7 @@
+@@ -107,7 +107,7 @@ impl Rig {
                      .files(host_files.clone())
                      .build();
                  let clipboard = Clipboard::new(SystemClipboard::new());
@@ -502,16 +564,11 @@
                  let mut app = PdfCraftApp::with_host(Arc::new(host), services);
                  app.set_option(&cc.egui_ctx, "language", "en").expect("language preference");
                  app.attach_control(ControlChannel::new(rx), None);
---- a/crates/ui-egui/src/platform.rs
-+++ b/crates/ui-egui/src/platform.rs
-@@ -3,4 +3,3 @@
- #[cfg(not(target_arch = "wasm32"))]
- pub(super) mod open_worker;
- pub mod ui_scale;
--pub mod updates;
+diff --git a/crates/ui-egui/src/script_dialog.rs b/crates/ui-egui/src/script_dialog.rs
+index c209e97..2b2c856 100644
 --- a/crates/ui-egui/src/script_dialog.rs
 +++ b/crates/ui-egui/src/script_dialog.rs
-@@ -511,7 +511,7 @@
+@@ -511,7 +511,7 @@ mod review13_ui_tests {
          let host = Host::builder(AppInfo { id: "pdfcraft", name: "PdfCraft", version: "0" }).files(files).build();
          let (intake, _) = FileIntake::new(Wake::none());
          let clipboard = Clipboard::new(EventClipboard::new(|| 0, |_| Ok(0)));
@@ -520,9 +577,11 @@
          let mut app = PdfCraftApp::with_host(Arc::new(host), services);
          app.set_option(&egui::Context::default(), "language", "en").unwrap();
          let bytes = app.session.create_blank(200.0, 300.0, 2).unwrap();
+diff --git a/crates/ui-egui/src/tools/sign_ui.rs b/crates/ui-egui/src/tools/sign_ui.rs
+index cc7bc67..93fddfe 100644
 --- a/crates/ui-egui/src/tools/sign_ui.rs
 +++ b/crates/ui-egui/src/tools/sign_ui.rs
-@@ -782,7 +782,7 @@
+@@ -782,7 +782,7 @@ mod tests {
          let host = Host::builder(AppInfo { id: "pdfcraft", name: "PdfCraft", version: "0" }).files(files.clone()).build();
          let (intake, _) = FileIntake::new(Wake::none());
          let clipboard = Clipboard::new(EventClipboard::new(|| 0, |_| Ok(0)));
@@ -531,7 +590,7 @@
          let mut app = PdfCraftApp::with_host(Arc::new(host), services);
          let key = PrivateKey::generate_p256().unwrap();
          let cert = Certificate::self_signed(&Name::build("../x", "", "", "", ""), &key, sign::Time::from_unix(0), 1, &[1]).unwrap();
-@@ -1073,7 +1073,7 @@
+@@ -1073,7 +1073,7 @@ mod tests {
          let (intake, _) = craft::platform::open::FileIntake::new(craft::host::Wake::none());
          let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
          let watch = craft::platform::watch::FileWatch::new(craft::host::Wake::none()).inline();
@@ -540,9 +599,11 @@
          let mut import_app = PdfCraftApp::with_host(std::sync::Arc::new(host), services);
          let mut import_draft = SignDraft::new(0, None, None, None, &[]);
          import_draft.new_id.create = false;
+diff --git a/crates/ui-egui/tests/it/attach_picker_target.rs b/crates/ui-egui/tests/it/attach_picker_target.rs
+index 2a15645..1256715 100644
 --- a/crates/ui-egui/tests/it/attach_picker_target.rs
 +++ b/crates/ui-egui/tests/it/attach_picker_target.rs
-@@ -48,7 +48,6 @@
+@@ -48,7 +48,6 @@ fn harness() -> (Harness<'static, PdfCraftApp>, Arc<ScriptedFiles>) {
          Wake::none(),
          Clipboard::new(EventClipboard::new(|| 0, |_| Ok(0))),
          None,
@@ -550,9 +611,11 @@
          intake,
          FileWatch::new(Wake::none()).inline(),
      );
+diff --git a/crates/ui-egui/tests/it/control.rs b/crates/ui-egui/tests/it/control.rs
+index 44be13b..ee2a2b2 100644
 --- a/crates/ui-egui/tests/it/control.rs
 +++ b/crates/ui-egui/tests/it/control.rs
-@@ -30,16 +30,10 @@
+@@ -30,16 +30,10 @@ pub(crate) fn info() -> AppInfo {
  /// The services a test gives the app: no wake-ups, no autosave folder, the real GitHub check source,
  /// a fresh file intake and an inline watch.
  pub(crate) fn services() -> AppServices {
@@ -569,19 +632,23 @@
          FileIntake::new(Wake::none()).0,
          FileWatch::new(Wake::none()).inline(),
      )
+diff --git a/crates/ui-egui/tests/it/editing.rs b/crates/ui-egui/tests/it/editing.rs
+index 1e856ce..a8a2b9e 100644
 --- a/crates/ui-egui/tests/it/editing.rs
 +++ b/crates/ui-egui/tests/it/editing.rs
-@@ -130,7 +130,6 @@
-     let services = pdfcraft_ui_egui::AppServices::new(
+@@ -131,7 +131,6 @@ pub(crate) fn clipboard_app(ctx: &egui::Context, copies: &Copies) -> PdfCraftApp
          craft::host::Wake::none(),
          clipboard,
--        None,
          None,
+-        None,
          craft::platform::open::FileIntake::new(craft::host::Wake::none()).0,
          craft::platform::watch::FileWatch::new(craft::host::Wake::none()).inline(),
+     );
+diff --git a/crates/ui-egui/tests/it/main.rs b/crates/ui-egui/tests/it/main.rs
+index 05eb669..d07544a 100644
 --- a/crates/ui-egui/tests/it/main.rs
 +++ b/crates/ui-egui/tests/it/main.rs
-@@ -98,7 +98,6 @@
+@@ -99,7 +99,6 @@ mod text_select;
  mod theme;
  mod trust_signer;
  mod ui;
@@ -589,30 +656,36 @@
  mod view;
  mod viewer;
  mod viewer_prefs;
+diff --git a/crates/ui-egui/tests/it/pickers.rs b/crates/ui-egui/tests/it/pickers.rs
+index 4798f8b..c8a7360 100644
 --- a/crates/ui-egui/tests/it/pickers.rs
 +++ b/crates/ui-egui/tests/it/pickers.rs
-@@ -112,7 +112,6 @@
-     let services = AppServices::new(
+@@ -113,7 +113,6 @@ fn rig_with_file_service(docs: &[usize], files: Arc<ScriptedFiles>, file_service
          Wake::none(),
          Clipboard::new(EventClipboard::new(|| 0, |_| Ok(0))),
--        None,
          None,
+-        None,
          intake,
          FileWatch::new(Wake::none()).inline(),
+     );
+diff --git a/crates/ui-egui/tests/it/pointer.rs b/crates/ui-egui/tests/it/pointer.rs
+index d976610..a446e5c 100644
 --- a/crates/ui-egui/tests/it/pointer.rs
 +++ b/crates/ui-egui/tests/it/pointer.rs
-@@ -170,7 +170,7 @@
+@@ -170,7 +170,7 @@ fn services() -> AppServices {
      let recovery = std::env::temp_dir().join(format!("pdfcraft-pointer-{}", std::process::id()));
      let (intake, _sender) = craft::platform::open::FileIntake::new(Wake::none());
      let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
 -    AppServices::new(Wake::none(), clipboard, Some(recovery), None, intake, watch)
 +    AppServices::new(Wake::none(), clipboard, Some(recovery), intake, watch)
  }
-
+ 
  /// The app with `pdf` open at `zoom` percent and its first frames run. The left panel stays
+diff --git a/crates/ui-egui/tests/it/recovery.rs b/crates/ui-egui/tests/it/recovery.rs
+index 2133d88..888834c 100644
 --- a/crates/ui-egui/tests/it/recovery.rs
 +++ b/crates/ui-egui/tests/it/recovery.rs
-@@ -75,7 +75,7 @@
+@@ -75,7 +75,7 @@ fn new_app(dir: &Path) -> (PdfCraftApp, Rig) {
      let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
      let watch = craft::platform::watch::FileWatch::new(wake.clone());
      // A recovery folder turns autosave and recovery on.
@@ -621,9 +694,11 @@
      let mut app = PdfCraftApp::with_host(Arc::new(host), services);
      app.set_option(&egui::Context::default(), "language", "en").unwrap();
      (app, Rig { files, jobs })
+diff --git a/crates/ui-egui/tests/it/reload.rs b/crates/ui-egui/tests/it/reload.rs
+index 3b62831..5cad5d8 100644
 --- a/crates/ui-egui/tests/it/reload.rs
 +++ b/crates/ui-egui/tests/it/reload.rs
-@@ -92,7 +92,7 @@
+@@ -92,7 +92,7 @@ fn app_with(jobs: Arc<craft::host::ManualJobs>) -> PdfCraftApp {
      let host = Host::builder(info).jobs(jobs).files(Arc::new(craft::host::NoPickFiles::default())).build();
      let (intake, _sender) = FileIntake::new(Wake::none());
      let watch = FileWatch::new(Wake::none()).inline();
@@ -632,30 +707,36 @@
      let mut app = PdfCraftApp::with_host(Arc::new(host), services);
      // The labels looked for are English, whatever the machine's language.
      app.set_option(&egui::Context::default(), "language", "en").unwrap();
+diff --git a/crates/ui-egui/tests/it/support/mod.rs b/crates/ui-egui/tests/it/support/mod.rs
+index f64077f..1885aae 100644
 --- a/crates/ui-egui/tests/it/support/mod.rs
 +++ b/crates/ui-egui/tests/it/support/mod.rs
-@@ -97,7 +97,7 @@
+@@ -102,7 +102,7 @@ pub fn shown_notice(h: &Harness<'_, PdfCraftApp>) -> Option<String> {
  /// file intake and an inline file watch, over `clipboard`.
  pub fn services(clipboard: RecordingClipboard) -> AppServices {
      let (intake, _sender) = FileIntake::new(Wake::none());
 -    AppServices::new(Wake::none(), Clipboard::new(clipboard), None, None, intake, FileWatch::new(Wake::none()).inline())
 +    AppServices::new(Wake::none(), Clipboard::new(clipboard), None, intake, FileWatch::new(Wake::none()).inline())
  }
-
+ 
  fn app_info() -> AppInfo {
+diff --git a/crates/ui-egui/tests/it/ui.rs b/crates/ui-egui/tests/it/ui.rs
+index 080ae17..b066839 100644
 --- a/crates/ui-egui/tests/it/ui.rs
 +++ b/crates/ui-egui/tests/it/ui.rs
-@@ -1252,7 +1252,6 @@
-     let services = pdfcraft_ui_egui::AppServices::new(
+@@ -1519,7 +1519,6 @@ fn host_app(jobs: std::sync::Arc<dyn craft::host::Jobs>, intake: craft::platform
          Wake::none(),
          Clipboard::new(SystemClipboard::new()),
--        None,
          None,
+-        None,
          intake,
          FileWatch::new(Wake::none()).inline(),
+     );
+diff --git a/crates/ui-egui/tests/it/viewer.rs b/crates/ui-egui/tests/it/viewer.rs
+index 20fef96..23fc510 100644
 --- a/crates/ui-egui/tests/it/viewer.rs
 +++ b/crates/ui-egui/tests/it/viewer.rs
-@@ -91,7 +91,7 @@
+@@ -91,7 +91,7 @@ fn app_with_intake(files: Arc<ScriptedFiles>, written: &Written) -> (PdfCraftApp
          },
      ));
      let (intake, sender) = FileIntake::new(Wake::none());
@@ -663,10 +744,12 @@
 +    let services = AppServices::new(Wake::none(), clipboard, None, intake, FileWatch::new(Wake::none()).inline());
      (PdfCraftApp::with_host(Arc::new(Host::builder(crate::control::info()).files(files).build()), services), sender)
  }
-
+ 
+diff --git a/crates/ui-egui/tests/page_shadows.rs b/crates/ui-egui/tests/page_shadows.rs
+index b80b84a..408f92a 100644
 --- a/crates/ui-egui/tests/page_shadows.rs
 +++ b/crates/ui-egui/tests/page_shadows.rs
-@@ -230,7 +230,6 @@
+@@ -230,7 +230,6 @@ fn new_app() -> pdfcraft_ui_egui::PdfCraftApp {
          Wake::none(),
          Clipboard::new(SystemClipboard::new()),
          None,
@@ -674,9 +757,11 @@
          FileIntake::new(Wake::none()).0,
          FileWatch::new(Wake::none()).inline(),
      );
+diff --git a/crates/ui-egui/tests/perf.rs b/crates/ui-egui/tests/perf.rs
+index 0ddf437..7862840 100644
 --- a/crates/ui-egui/tests/perf.rs
 +++ b/crates/ui-egui/tests/perf.rs
-@@ -211,7 +211,6 @@
+@@ -211,7 +211,6 @@ fn new_app() -> pdfcraft_ui_egui::PdfCraftApp {
          Wake::none(),
          Clipboard::new(SystemClipboard::new()),
          None,
@@ -684,9 +769,11 @@
          FileIntake::new(Wake::none()).0,
          FileWatch::new(Wake::none()).inline(),
      );
+diff --git a/crates/ui-egui/tests/play.rs b/crates/ui-egui/tests/play.rs
+index 3fcc002..0620e55 100644
 --- a/crates/ui-egui/tests/play.rs
 +++ b/crates/ui-egui/tests/play.rs
-@@ -386,7 +386,6 @@
+@@ -386,7 +386,6 @@ fn new_app() -> pdfcraft_ui_egui::PdfCraftApp {
          Wake::none(),
          Clipboard::new(SystemClipboard::new()),
          None,

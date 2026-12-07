@@ -1,0 +1,368 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index dae2938..7e3ed67 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -78,8 +78,6 @@ craft-develop-model = { git = "https://github.com/storytold/craft-libs", rev = "
+ # catalogs that `crates/ui-egui/build.rs` embeds from `CRAFT_I18N_DIR` (storytold/craft-i18n, at
+ # the commit in `craft-i18n.rev`). Already in the tree through craft.
+ craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "fa00c191092c35b8ce355801a48cdc611d02e817" }
+-# craft-update: app-specific pretend versions apply to startup and manual checks.
+-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "fa00c191092c35b8ce355801a48cdc611d02e817", features = ["ui"] }
+ # Self-contained nightly profile isolation, launch protocol, and security fence.
+ craft-nightly = { git = "https://github.com/storytold/craft-libs", rev = "fa00c191092c35b8ce355801a48cdc611d02e817" }
+ thiserror = "2"
+@@ -257,8 +255,6 @@ opt-level = 0
+ opt-level = 0
+ [profile.test.package.craft-theme-store]
+ opt-level = 0
+-[profile.test.package.craft-update]
+-opt-level = 0
+ [profile.test.package.craft-keymap]
+ opt-level = 0
+ [profile.test.package.craft-dialogs]
+diff --git a/apps/photocraft/Cargo.toml b/apps/photocraft/Cargo.toml
+index 88d9cc8..e0665d0 100644
+--- a/apps/photocraft/Cargo.toml
++++ b/apps/photocraft/Cargo.toml
+@@ -46,7 +46,6 @@ thiserror = { workspace = true }
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ tempfile = "=3.27.0"
+ craft-xml = { workspace = true }
+-craft-update = { workspace = true }
+ rfd = { workspace = true }
+ arboard = { version = "3.7", features = ["wayland-data-control"] }
+ open = "5"
+diff --git a/apps/photocraft/src/main.rs b/apps/photocraft/src/main.rs
+index 4e58f09..a0fb13b 100644
+--- a/apps/photocraft/src/main.rs
++++ b/apps/photocraft/src/main.rs
+@@ -507,16 +507,6 @@ fn main() -> eframe::Result {
+     // Then, so the panic hook and every start-up warning are recorded (`logging`).
+     let logger = logging::install();
+     crash_guard::install_hook();
+-    #[cfg(not(target_arch = "wasm32"))]
+-    if !launch_profile::current().is_nightly()
+-        && let Some(done) = craft_update::self_update::finish(&photocraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
+-    {
+-        if let Err(e) = done {
+-            eprintln!("PhotoCraft update helper failed: {e}");
+-            std::process::exit(1);
+-        }
+-        return Ok(());
+-    }
+ 
+     // The system font scan can take seconds (minutes on some Macs): run it off the UI thread.
+     photocraft_ui_egui::type_tool::warm_fonts();
+diff --git a/crates/automation/src/server.rs b/crates/automation/src/server.rs
+index 0cab177..8df5b1b 100644
+--- a/crates/automation/src/server.rs
++++ b/crates/automation/src/server.rs
+@@ -421,8 +421,7 @@ pub struct UiSetParams {
+     /// "advancedBlending", or "notVisible" … "noAdvancedBlending"), color (a layer colour label,
+     /// or "none") and smart (a list of "linked", "missing" and "embedded") for the Layers panel
+     /// filter). strokeTrace (true, false, "stderr" or "off": the stroke latency trace at runtime; a
+-    /// CSV file is set at launch with --stroke-trace, not over this channel). updatesOpen (bool,
+-    /// the Help › Check for Updates window).
++    /// CSV file is set at launch with --stroke-trace).
+     /// histogramPanel (an object patching view ("compact", "expanded" or "allChannels"), channel
+     /// ("composite", "red", "green", "blue", "cyan", "magenta", "yellow", "black", "a", "b",
+     /// "luminosity" or "colors"), showChannelsInColor, showStatistics and source ("entireImage",
+diff --git a/crates/engine-core/src/prefs.rs b/crates/engine-core/src/prefs.rs
+index ec47688..8df048f 100644
+--- a/crates/engine-core/src/prefs.rs
++++ b/crates/engine-core/src/prefs.rs
+@@ -319,8 +319,6 @@ pub struct General {
+     pub zoom_resizes_windows: bool,
+     pub use_legacy_free_transform: bool,
+     pub auto_show_home_screen: bool,
+-    /// Desktop: check published stable releases once in the background at launch.
+-    pub automatically_check_updates: bool,
+ }
+ 
+ impl Default for General {
+@@ -338,7 +336,6 @@ impl Default for General {
+             zoom_resizes_windows: false,
+             use_legacy_free_transform: false,
+             auto_show_home_screen: true,
+-            automatically_check_updates: true,
+         }
+     }
+ }
+diff --git a/crates/engine-core/src/shell_commands.rs b/crates/engine-core/src/shell_commands.rs
+index 1ebc43d..b52128d 100644
+--- a/crates/engine-core/src/shell_commands.rs
++++ b/crates/engine-core/src/shell_commands.rs
+@@ -87,7 +87,6 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
+     ("help.artcraftWebsite", "ArtCraft Website", &["Help"], None),
+     ("help.github", "PhotoCraft on GitHub", &["Help"], None),
+     ("help.reportIssue", "Report an Issue…", &["Help"], None),
+-    ("help.checkForUpdates", "Check for Updates…", &["Help"], None),
+     ("help.systemInfo", "System Info…", &["Help"], None),
+     ("help.about", "About PhotoCraft", &["Help"], None),
+ ];
+diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
+index 14a0066..8d32f5f 100644
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -61,7 +61,7 @@ web-time = { workspace = true }
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ # `FilePanels::pump_with`: rfd's folder picker and file paths exist on native only. Agents in the
+ # open window (`craft::automation::agents`: the link, the launcher's switch, the Agents page) too.
+-craft = { workspace = true, features = ["dialogs", "update", "automation-agents"] }
++craft = { workspace = true, features = ["dialogs", "automation-agents"] }
+ rayon = { workspace = true }
+ # Safe native UI-language APIs (Windows/macOS); no subprocess or web dependency.
+ sys-locale = "=0.3.2"
+diff --git a/crates/ui-egui/examples/snapshot.rs b/crates/ui-egui/examples/snapshot.rs
+index 1fed32d..94cd761 100644
+--- a/crates/ui-egui/examples/snapshot.rs
++++ b/crates/ui-egui/examples/snapshot.rs
+@@ -70,7 +70,6 @@ fn main() {
+         .unwrap_or((1440.0, 900.0));
+     let scale: f32 = arg(&args, "--scale").and_then(|s| s.parse().ok()).unwrap_or(2.0);
+     let wayland_notice = args.iter().any(|a| a == "--wayland-notice");
+-    let update_notice = args.iter().any(|a| a == "--update-notice");
+     let script: Vec<(String, Value)> =
+         arg(&args, "--script").map(|s| serde_json::from_str::<Vec<(String, Value)>>(&s).expect("--script must be [[method, params], …]")).unwrap_or_default();
+ 
+@@ -115,9 +114,6 @@ fn main() {
+             services.is_wayland = wayland_notice;
+             services.xwayland_command = wayland_notice.then(|| "WAYLAND_DISPLAY= photocraft".into());
+             let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), photocraft_engine::Session::new(), services);
+-            if update_notice {
+-                photocraft_ui_egui::updates_ui::preview_release(&mut app, "99.0.0", "https://github.com/storytold/photocraft/releases/tag/v99.0.0");
+-            }
+             app.background_jobs = background_jobs;
+             // `--safe-gpu`: the CPU canvas, as the desktop app's `--safe-gpu` launch.
+             if safe_gpu {
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index 012da3e..27cfc60 100644
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -3,7 +3,7 @@ use super::{
+     DocId, Document, HashMap, PhotocraftApp, Session, UiState, Value, actions, canvas, delete_layer_prompt, discard_ui, file_open, gpu_canvas, gpu_status,
+     histogram_panel, i18n, jobs_ui, json, kys_import, last_brush, layers_panel_ui, mask_thumbs_ui, mask_trash_prompt, monitor_status, native_menu, notices,
+     open_prompt, paint_mouse, panel_docking, panels, prefs_ui, preset_files_ui, screen_picker, shortcuts, smart_svg_ui, state, stroke_trace, stylus, theme,
+-    tool_memory, transform_tool, type_tool, type_transform, updates_ui, vector_ui, view_cmds,
++    tool_memory, transform_tool, type_tool, type_transform, vector_ui, view_cmds,
+ };
+ 
+ mod clipboard;
+@@ -226,7 +226,6 @@ impl PhotocraftApp {
+             render_path: Default::default(),
+             slow_frames: Default::default(),
+             prefs_rt: Default::default(),
+-            updates_rt: Default::default(),
+             discard: None,
+             parked_save: None,
+             save_dirs: HashMap::new(),
+diff --git a/crates/ui-egui/src/app/frame.rs b/crates/ui-egui/src/app/frame.rs
+index edf219d..65aa500 100644
+--- a/crates/ui-egui/src/app/frame.rs
++++ b/crates/ui-egui/src/app/frame.rs
+@@ -1,6 +1,6 @@
+ use super::{
+     PhotocraftApp, canvas, discard_ui, gpu_canvas, gpu_status, i18n, jobs_ui, last_brush, monitor_status, native_menu, notices, paint_mouse, panels, prefs_ui,
+-    screen_picker, shortcuts, smart_svg_ui, tool_memory, transform_tool, type_tool, updates_ui, view_cmds,
++    screen_picker, shortcuts, smart_svg_ui, tool_memory, transform_tool, type_tool, view_cmds,
+ };
+ use craft::ui::contract::Bind;
+ use craft::ui::runtime::env::WindowKey;
+@@ -96,7 +96,6 @@ impl PhotocraftApp {
+         type_tool::end_if_left(self);
+         transform_tool::end_if_left(self);
+         prefs_ui::tick(self, ctx, std::time::Instant::now());
+-        updates_ui::tick(self);
+         #[cfg(not(target_arch = "wasm32"))]
+         crate::text::installed_fonts::tick(self, ctx);
+         monitor_status::poll_frame(self, ctx, frame);
+@@ -268,10 +267,9 @@ impl PhotocraftApp {
+         if home || !crate::panel_docking::is_front(self, "properties") {
+             self.properties_hidden = self.properties_hidden.saturating_add(2);
+         }
+-        // Over the window: the background job and update dialogs before the host runs, then every
++        // Over the window: the background job dialog before the host runs, then every
+         // hosted dialog, then the other OS windows' contents.
+         jobs_ui::dialog(self, ui);
+-        updates_ui::show(self, &ctx);
+         // The Keyboard Shortcuts dialog draws while its session is open.
+         prefs_ui::show_shortcuts(self, ui);
+         crate::dialogs::run(self, ui);
+diff --git a/crates/ui-egui/src/control/dispatch.rs b/crates/ui-egui/src/control/dispatch.rs
+index cb91ed3..fdf13cf 100644
+--- a/crates/ui-egui/src/control/dispatch.rs
++++ b/crates/ui-egui/src/control/dispatch.rs
+@@ -822,7 +822,6 @@ struct PanelSet {
+     /// The group words of `panels` (`layers`, `history`, ...), for `legacy_actions`.
+     panels_legacy: Option<Value>,
+     mask_target: Option<bool>,
+-    updates_open: Option<bool>,
+     vector_mask_target: Option<bool>,
+     filter_mask_target: Option<bool>,
+     selection_mode: Option<u64>,
+@@ -899,7 +898,6 @@ impl PanelSet {
+             panels: merged_object(&app.ui.panels, panels_patch.as_ref(), "panels")?,
+             panels_legacy,
+             mask_target: bool_field(p, "maskTarget")?,
+-            updates_open: bool_field(p, "updatesOpen")?,
+             vector_mask_target: bool_field(p, "vectorMaskTarget")?,
+             filter_mask_target: filter_mask_target_param(app, p)?,
+             selection_mode: uint_field(p, "selectionMode")?,
+@@ -941,9 +939,6 @@ impl PanelSet {
+             }
+             app.sync_mask_targets();
+         }
+-        if let Some(open) = self.updates_open {
+-            app.ui.updates_open = open;
+-        }
+         if let Some(m) = self.vector_mask_target {
+             app.end_filter_mask_view();
+             app.ui.filter_mask_target = None;
+diff --git a/crates/ui-egui/src/control/inspect.rs b/crates/ui-egui/src/control/inspect.rs
+index a33b1bf..1cb0c8e 100644
+--- a/crates/ui-egui/src/control/inspect.rs
++++ b/crates/ui-egui/src/control/inspect.rs
+@@ -202,12 +202,6 @@ pub fn inspect(app: &PhotocraftApp, ctx: &egui::Context) -> Value {
+         "status": app.ui.status,
+         "statusError": app.ui.status_error,
+         "notices": notices(app, ctx),
+-        "updatesOpen": app.ui.updates_open,
+-        "updates": {
+-            "supported": cfg!(not(target_arch = "wasm32")),
+-            "currentVersion": photocraft_engine::build_info::VERSION,
+-            "status": crate::updates_ui::status_message(app),
+-        },
+         "gpuFallbackNotice": app.ui.gpu_fallback_notice,
+         "frame": app.frame,
+         "session": photocraft_engine::inspect::session(&app.session),
+diff --git a/crates/ui-egui/src/control/params.rs b/crates/ui-egui/src/control/params.rs
+index eab3d0e..c4d4ac6 100644
+--- a/crates/ui-egui/src/control/params.rs
++++ b/crates/ui-egui/src/control/params.rs
+@@ -6,8 +6,7 @@ use super::{Reply, Value, json};
+ /// field's value is validated before the first one is applied, so a typo, an unknown field, a
+ /// bad value or a bad nested key can't reply with success while nothing — or only half of it —
+ /// changed (#412).
+-pub const UI_SET_FIELDS: [&str; 58] = [
+-    "updatesOpen",
++pub const UI_SET_FIELDS: [&str; 57] = [
+     "tool",
+     "strokeTrace",
+     "panels",
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 3729f91..bf02849 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -9,15 +9,6 @@
+ #![recursion_limit = "256"]
+ #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+ 
+-/// PhotoCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+-/// prompt shows both, and an AppImage's menu entry gets the icon.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
+-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.photocraft.png")),
+-    accent: Some([0x2f, 0x7b, 0xf5]),
+-    ..craft::update::suite::PHOTOCRAFT
+-};
+-
+ /// Translate a string literal into the current UI language: `tl!("Image Size…")`.
+ macro_rules! tl {
+     ($s:expr) => {
+@@ -69,7 +60,6 @@ pub mod texel_guard;
+ pub mod theme;
+ pub mod tone;
+ pub(crate) mod tool_memory;
+-pub mod updates_ui;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub mod warm;
+ 
+@@ -730,7 +720,6 @@ pub struct PhotocraftApp {
+     pub slow_frames: frame_stages::SlowFrames,
+     /// Preferences, autosave and snapping runtime state (see `prefs_ui`, `snap_ui`).
+     pub(crate) prefs_rt: prefs_ui::Runtime,
+-    pub(crate) updates_rt: updates_ui::Runtime,
+     /// Close, Revert or Exit parked behind the unsaved-changes prompt (see `discard_ui`).
+     pub(crate) discard: Option<discard_ui::Prompt>,
+     /// A save parked behind a format's options prompt (TIFF, Targa, JPEG, DDS), run when the
+diff --git a/crates/ui-egui/src/menus/invoke.rs b/crates/ui-egui/src/menus/invoke.rs
+index ecf1cb0..5de5ef9 100644
+--- a/crates/ui-egui/src/menus/invoke.rs
++++ b/crates/ui-egui/src/menus/invoke.rs
+@@ -182,9 +182,6 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
+     if id == crate::panels::QUICK_MASK {
+         return Some(crate::panels::run_quick_mask(app, params.clone()));
+     }
+-    if id == "help.checkForUpdates" {
+-        return Some(crate::updates_ui::check(app, ctx, params.clone()));
+-    }
+     // Layer › Copy CSS: the engine writes the CSS, the clipboard is the shell's (#9372).
+     if id == photocraft_engine::layer_css_cmds::ID {
+         return Some(app.run(id, params.clone()).inspect(|r| {
+diff --git a/crates/ui-egui/src/menus/items.rs b/crates/ui-egui/src/menus/items.rs
+index 76c09ba..a6a2ac6 100644
+--- a/crates/ui-egui/src/menus/items.rs
++++ b/crates/ui-egui/src/menus/items.rs
+@@ -338,13 +338,7 @@ pub fn base_rows(app: &PhotocraftApp) -> Vec<Row> {
+             rows.insert(after + 1 + k, it);
+         }
+     }
+-    // Keep the update command with the links, ahead of System Info and About.
+-    if let Some(at) = rows.iter().position(|i| i.command.id == "help.checkForUpdates") {
+-        let update = rows.remove(at);
+-        let before = rows.iter().position(|i| i.command.id == "help.systemInfo" || i.command.id == "help.about").unwrap_or(rows.len());
+-        rows.insert(before, update);
+-    }
+-    // Help: the link items and update check, a separator, then System Info and About.
++    // Help: the link items, a separator, then System Info and About.
+     if let Some(at) = rows.iter().position(|i| i.command.id == "help.systemInfo" || i.command.id == "help.about") {
+         rows.insert(at, Row::separator(&["Help"]));
+     }
+diff --git a/crates/ui-egui/src/prefs/prefs_ui/fields.rs b/crates/ui-egui/src/prefs/prefs_ui/fields.rs
+index 722ba69..d57756f 100644
+--- a/crates/ui-egui/src/prefs/prefs_ui/fields.rs
++++ b/crates/ui-egui/src/prefs/prefs_ui/fields.rs
+@@ -271,7 +271,6 @@ fn label_override(key: &str) -> Option<&'static str> {
+         "exrAcesCg" => "Open color-less EXR as ACEScg",
+         "darkTheme" => "Dark Theme",
+         "lightTheme" => "Light Theme",
+-        "automaticallyCheckUpdates" => "Automatically Check for Updates",
+         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
+         "columnWidth" => "Column width",
+         // These controls appear only for WebP, so they reuse the translated labels.
+diff --git a/crates/ui-egui/src/state.rs b/crates/ui-egui/src/state.rs
+index 94214ae..8b1f809 100644
+--- a/crates/ui-egui/src/state.rs
++++ b/crates/ui-egui/src/state.rs
+@@ -511,9 +511,6 @@ pub struct UiState {
+     /// not yet in the window's toast queue, newest last.
+     #[serde(default)]
+     pub notices: Vec<crate::notices::Notice>,
+-    /// Non-modal release-check window; readable and controllable through `ui.inspect`/`ui.set`.
+-    #[serde(default)]
+-    pub updates_open: bool,
+     /// Pending GPU fallback warning, visible to automation.
+     #[serde(default)]
+     pub gpu_fallback_notice: Option<String>,
+@@ -629,7 +626,6 @@ impl Default for UiState {
+             status: String::new(),
+             status_error: false,
+             notices: Vec::new(),
+-            updates_open: false,
+             gpu_fallback_notice: None,
+             slow_refresh_noticed: Vec::new(),
+             chrome: Default::default(),
+diff --git a/crates/ui-egui/src/tools/brush_ring_backdrop_tests.rs b/crates/ui-egui/src/tools/brush_ring_backdrop_tests.rs
+index 9c3d70c..201b347 100644
+--- a/crates/ui-egui/src/tools/brush_ring_backdrop_tests.rs
++++ b/crates/ui-egui/src/tools/brush_ring_backdrop_tests.rs
+@@ -20,9 +20,6 @@ fn harness(new: Value, size: f32) -> H {
+         params.extend(extra.clone());
+     }
+     app.run("file.new", params).unwrap();
+-    // The startup update check's prompt would cover the canvas once it answers, and the ring is drawn only over the
+-    // canvas.
+-    app.run("prefs.set", json!({"path": "general.automaticallyCheckUpdates", "value": false})).unwrap();
+     app.sync_views();
+     app.ui.extras.rulers = false;
+     app.ui.tool = Tool::Brush;

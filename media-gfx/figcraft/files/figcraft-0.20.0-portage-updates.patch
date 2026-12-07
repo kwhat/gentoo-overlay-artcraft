@@ -1,27 +1,33 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 3ca3885..f291547 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -48,8 +48,6 @@
- # the connection file the app publishes and the `figcraft-cli mcp` side that finds the open window
- # (craft-libs; #2740).
- craft-control = { git = "https://github.com/storytold/craft-libs", rev = "d00725a7ad5f9aeecf32686d600ea4ba376b83ed", features = ["agents"] }
+@@ -53,8 +53,6 @@ craft-control = { git = "https://github.com/storytold/craft-libs", rev = "d45308
+ # launcher's switch turns on and off (`AgentLink`), the Agents page of Preferences, and the challenge
+ # sign-in `figcraft-cli mcp` answers it with (craft-libs; #2963). Features are chosen per crate.
+ craft-automation = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
 -# craft-update: app-specific pretend versions apply to startup and manual checks.
--craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "d00725a7ad5f9aeecf32686d600ea4ba376b83ed", features = ["ui"] }
+-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0", features = ["ui"] }
  # The suite's font store: exact lookup of a missing font in the pinned Google Fonts and Noto
  # indexes, and checksum-verified installs into the one folder every Craft app reads (craft-libs).
- craft-font-store = { git = "https://github.com/storytold/craft-libs", rev = "d00725a7ad5f9aeecf32686d600ea4ba376b83ed" }
+ craft-font-store = { git = "https://github.com/storytold/craft-libs", rev = "d45308b704a4c60e3538c38294b911ba6fa514f0" }
+diff --git a/apps/figcraft/Cargo.toml b/apps/figcraft/Cargo.toml
+index 72ff6df..6d679be 100644
 --- a/apps/figcraft/Cargo.toml
 +++ b/apps/figcraft/Cargo.toml
-@@ -39,7 +39,6 @@
- # The system's reduce-motion setting (UISettings.AnimationsEnabled), interface language
- # (GlobalizationPreferences.Languages) and controllers for prototypes (Gaming.Input.Gamepad).
+@@ -45,7 +45,6 @@ env_logger = { version = "0.11", default-features = false, features = ["auto-col
+ # account's name a first start signs work with (`user_name`: Windows.System.User). `System_UserProfile`
+ # already pulls in `System`; it is named to say why the app asks the account for its name.
  [target.'cfg(windows)'.dependencies]
 -craft-update = { workspace = true }
- windows = { version = "0.62", default-features = false, features = ["UI_ViewManagement", "System_UserProfile", "Foundation_Collections", "Gaming_Input"] }
- # The custom title bar's window styles (src/window_frame.rs): safe Win32 wrappers (MIT); the `user`
- # feature is User32.dll only. Same version as DesignCraft and PhotoCraft.
+ windows = { version = "0.62", default-features = false, features = [
+     "UI_ViewManagement",
+     "System_UserProfile",
+diff --git a/apps/figcraft/src/main.rs b/apps/figcraft/src/main.rs
+index 4b28dc4..a696f36 100644
 --- a/apps/figcraft/src/main.rs
 +++ b/apps/figcraft/src/main.rs
-@@ -174,9 +174,6 @@
+@@ -228,9 +228,6 @@ impl eframe::App for App {
          let copies = recovery::lock(&self.recovery).take();
          with_app(|fig| {
              services::shutdown(fig, services::config_dir().as_deref(), copies);
@@ -31,7 +37,7 @@
          });
          // The controlled exit: on macOS this is the only path that runs (Cmd+Q ends the process
          // inside AppKit after `on_exit`), so the Nightly session record is finished here. The
-@@ -286,14 +283,6 @@
+@@ -364,14 +361,6 @@ fn main() -> eframe::Result {
      // The launch profile comes before the logger, the update helper, fonts and saved state.
      let Some(arguments) = prepare_launch() else { return Ok(()) };
      let nightly = launch_profile::current().is_nightly();
@@ -46,26 +52,78 @@
      env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
      let args: Vec<String> = if nightly {
          // The launcher hands these over after `--`, which `parse` takes as file names verbatim (that
-@@ -414,12 +403,6 @@
-     }
-     if session.docs.is_empty() && opens_new_file(first_run, port.is_some()) {
+@@ -516,12 +505,6 @@ fn main() -> eframe::Result {
+     if session.docs.is_empty() && opens_new_file(first_run, port.is_some()) && !offered && session.restore.joining().next().is_none() {
          let _ = session.execute("file.new", &json!({}));
--    }
+     }
 -    if nightly {
 -        // The Launcher keeps the Nightly on the version it installed.
 -        fig.disable_updates();
 -    } else {
 -        fig.set_startup_update_check(true);
-     }
+-    }
      let own_roots = roots.is_some();
+     let files = file_watch::Watch::start(wake(&ctx_slot), roots.clone());
      fig.automation_roots = roots;
+diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
+index 4001d57..26c65d8 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
-@@ -51,4 +51,3 @@
+@@ -52,7 +52,6 @@ wat = { workspace = true }
  egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
-
+ 
  [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 -craft-update = { workspace = true }
+ # The in-app agent: HTTP providers and a worker thread, so desktop only (the browser build shows
+ # the panel's setup card through the stub in `panels/layers.rs`).
+ figcraft-agent = { workspace = true }
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index dbe624a..503db23 100644
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -6,7 +6,7 @@ use super::{
+     Arc, Done, FigApp, NodeId, OsStr, Path, PathBuf, PendingAck, PendingDialog, Poll, Session, TaskContext, UiState, Value, Waker, a11y, branch_ui,
+     canvas, cjk, comments, cursors, dev_compare, dialogs, frame_stats, home, home_recents, i18n, icons, import_report, json, layers, live, menus,
+     missing_fonts, motion, online, plugins_ui, present, render_worker, right, selection_spacing, shortcuts, style_picker, tabs, theme, toolbar,
+-    ui_scale, updates_ui, variable_ui, versions, widgets, windows,
++    ui_scale, variable_ui, versions, widgets, windows,
+ };
+ 
+ mod clipboard;
+@@ -72,7 +72,6 @@ impl FigApp {
+             logic_ticked: false,
+             ui_frame_stamp: None,
+             ime: egui::ime_context::ImeContextTracker::new(),
+-            updates_rt: updates_ui::Runtime::default(),
+             framework_dialogs: craft_ui::dialog::DialogHost::new(),
+             framework_host: crate::framework::host(),
+             #[cfg(test)]
+@@ -285,7 +284,6 @@ impl FigApp {
+                 present::show(self, ui);
+             }
+             dialogs::show(self, &ctx);
+-            updates_ui::show(self, ui);
+             // What went wrong while presenting (a widget's plugin failing) shows over it.
+             self.toast_ui(&ctx);
+             windows::requests(self, &ctx);
+@@ -306,7 +304,6 @@ impl FigApp {
+             }
+             dialogs::keys(self, &ctx);
+             dialogs::show(self, &ctx);
+-            updates_ui::show(self, ui);
+             self.toast_ui(&ctx);
+             windows::requests(self, &ctx);
+             shortcuts::clear_field_save_marker(&ctx);
+@@ -487,7 +484,6 @@ impl FigApp {
+         self.end_unwanted_text_preview(&ctx);
+         self.end_pen_outside_design();
+         dialogs::show(self, &ctx);
+-        updates_ui::show(self, ui);
+         // A scrub that changed speed (the pointer moved up or down) says so at the bottom.
+         if let Some(notice) = ctx.data_mut(|d| d.remove_temp::<&'static str>(widgets::scrub_notice_id())) {
+             self.toast(i18n::tr(notice));
+diff --git a/crates/ui-egui/src/app/commands.rs b/crates/ui-egui/src/app/commands.rs
+index f4c5c94..205be34 100644
 --- a/crates/ui-egui/src/app/commands.rs
 +++ b/crates/ui-egui/src/app/commands.rs
 @@ -1,6 +1,6 @@
@@ -74,9 +132,9 @@
 -    live, menus, missing_fonts, plugins_ui, present, tabs, updates_ui, versions,
 +    live, menus, missing_fonts, plugins_ui, present, tabs, versions,
  };
-
+ 
  impl FigApp {
-@@ -351,7 +351,6 @@
+@@ -398,7 +398,6 @@ impl FigApp {
          let now = self.clock.now();
          self.autosave_tick(ctx, now);
          self.auto_save_tick(ctx, now);
@@ -84,66 +142,26 @@
          crate::assets_panel::refresh_libraries(self, ctx);
          self.logic_ticked = true;
      }
---- a/crates/ui-egui/src/app.rs
-+++ b/crates/ui-egui/src/app.rs
-@@ -6,7 +6,7 @@
-     Arc, Done, FigApp, NodeId, OsStr, Path, PathBuf, PendingAck, PendingDialog, Poll, Session, TaskContext, UiState, Value, Waker, a11y, branch_ui,
-     canvas, cjk, comments, cursors, dev_compare, dialogs, frame_stats, home, home_recents, i18n, icons, import_report, json, layers, live, menus,
-     missing_fonts, online, plugins_ui, present, render_worker, right, selection_spacing, shortcuts, style_picker, tabs, theme, toolbar, ui_scale,
--    updates_ui, variable_ui, versions, widgets, windows,
-+    variable_ui, versions, widgets, windows,
- };
-
- mod clipboard;
-@@ -64,7 +64,6 @@
-             logic_ticked: false,
-             ui_frame_stamp: None,
-             ime: egui::ime_context::ImeContextTracker::new(),
--            updates_rt: updates_ui::Runtime::default(),
-             framework_dialogs: craft_ui::dialog::DialogHost::new(),
-             framework_host: crate::framework::host(),
-             #[cfg(test)]
-@@ -254,7 +253,6 @@
-             dialogs::keys(self, &ctx);
-             present::show(self, ui);
-             dialogs::show(self, &ctx);
--            updates_ui::show(self, ui);
-             // What went wrong while presenting (a widget's plugin failing) shows over it.
-             self.toast_ui(&ctx);
-             windows::requests(self, &ctx);
-@@ -275,7 +273,6 @@
-             }
-             dialogs::keys(self, &ctx);
-             dialogs::show(self, &ctx);
--            updates_ui::show(self, ui);
-             self.toast_ui(&ctx);
-             windows::requests(self, &ctx);
-             shortcuts::clear_field_save_marker(&ctx);
-@@ -427,7 +424,6 @@
-         self.end_unwanted_text_preview(&ctx);
-         self.end_pen_outside_design();
-         dialogs::show(self, &ctx);
--        updates_ui::show(self, ui);
-         // A scrub that changed speed (the pointer moved up or down) says so at the bottom.
-         if let Some(notice) = ctx.data_mut(|d| d.remove_temp::<&'static str>(widgets::scrub_notice_id())) {
-             self.toast(i18n::tr(notice));
+diff --git a/crates/ui-egui/src/dialogs.rs b/crates/ui-egui/src/dialogs.rs
+index 9d1d8fe..486a217 100644
 --- a/crates/ui-egui/src/dialogs.rs
 +++ b/crates/ui-egui/src/dialogs.rs
-@@ -35,7 +35,6 @@
+@@ -35,7 +35,6 @@ pub mod import_report;
  pub mod missing_fonts;
  pub mod plugins_ui;
  pub mod sampled_color;
 -pub mod updates_ui;
  pub mod variables_panel;
-
+ 
  pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 0a7a13a..482f552 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
-@@ -4,15 +4,6 @@
- //! commands; the canvas forwards pointer events to the engine's tools and draws overlays. Nothing
+@@ -5,15 +5,6 @@
  //! below this crate knows about egui, so the frontend can be replaced.
  #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
--
+ 
 -/// FigCraft as craft-update knows it, with its 128 px icon and accent colour: the update
 -/// prompt shows both, and an AppImage's menu entry gets the icon.
 -#[cfg(not(target_arch = "wasm32"))]
@@ -152,10 +170,11 @@
 -    accent: Some([0x02, 0xda, 0x96]),
 -    ..craft_update::suite::FIGCRAFT
 -};
-
+-
  pub mod a11y;
- pub mod bidi;
-@@ -380,7 +371,6 @@
+ #[cfg(not(target_arch = "wasm32"))]
+ pub mod agents;
+@@ -483,7 +474,6 @@ pub use dialogs::import_report;
  pub use dialogs::missing_fonts;
  pub use dialogs::plugins_ui;
  pub use dialogs::sampled_color;
@@ -163,7 +182,7 @@
  pub use dialogs::variables_panel;
  pub use home::home_recents;
  pub use home::online;
-@@ -916,8 +906,6 @@
+@@ -1103,8 +1093,6 @@ pub struct FigApp {
      ui_frame_stamp: Option<(egui::ViewportId, u64)>,
      /// IME owner/generation/change-cause state for the on-canvas text editor, per viewport.
      pub(crate) ime: egui::ime_context::ImeContextTracker,
@@ -172,9 +191,11 @@
      /// The framework dialogs (the update dialogs), run once per frame after the main window's UI.
      pub framework_dialogs: craft_ui::dialog::DialogHost,
      /// Who FigCraft is to the framework's dialogs ([`framework::host`]).
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index bdd11ae..5245fa5 100644
 --- a/crates/ui-egui/src/menus.rs
 +++ b/crates/ui-egui/src/menus.rs
-@@ -105,7 +105,6 @@
+@@ -105,7 +105,6 @@ pub fn invoke(app: &mut FigApp, id: &str) {
          "board.nextSticky" | "board.mindMapAdd" | "board.mindMap" | "board.codeBlock" => {
              app.run(id, json!({"edit": true}));
          }
@@ -182,9 +203,11 @@
          "plugin.import" => crate::plugins_ui::import_dialog(app),
          "file.import" => app.import_dialog(false),
          "file.placeImage" => app.import_dialog(true),
+diff --git a/crates/ui-egui/src/toolbar.rs b/crates/ui-egui/src/toolbar.rs
+index 2861109..41af527 100644
 --- a/crates/ui-egui/src/toolbar.rs
 +++ b/crates/ui-egui/src/toolbar.rs
-@@ -346,17 +346,12 @@
+@@ -410,17 +410,12 @@ fn help_button(app: &mut FigApp, ui: &mut Ui, canvas: Rect, pill: Rect, t: &Toke
      ui.painter().text(hr.center(), Align2::CENTER_CENTER, "?", crate::theme::regular(15.0), t.text);
      crate::right::menu_popup(&hresp).show(|ui| {
          // The Nightly has no update check: the Launcher keeps it on the version it installed.

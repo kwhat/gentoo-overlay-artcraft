@@ -58,7 +58,9 @@ for package in git_packages:
             data = tomllib.loads(manifest.read_text())
             if name := data.get("package", {}).get("name"):
                 archives[root][name].append(manifest)
-        manifests.add(root / "Cargo.toml")
+        workspace = root / "Cargo.toml"
+        if workspace.is_file():
+            manifests.add(workspace)
 
     name, version = package["name"], package["version"]
     candidates = archives[root][name]
