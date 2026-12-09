@@ -1,0 +1,122 @@
+Use the unpacked archives as Cargo dependencies.
+
+Use the codec revision with APNG support for both APNG and raster codecs.
+Use the video snapshot for the shared media crate and the SVG snapshot for XML.
+
+--- a/anicraft-0.3.0/Cargo.toml
++++ b/anicraft-0.3.0/Cargo.toml
+@@ -15,9 +15,9 @@
+ rust-version = "1.95"
+ 
+ [workspace.dependencies]
+-craft-video = { git = "https://github.com/storytold/craft-libs", rev = "fd91be74f078d7062945ff6512cf65afea0c73ac", default-features = false, features = ["screen-video"] }
+-craft-palette = { git = "https://github.com/storytold/craft-libs", rev = "de97c35f2b2af01c62371647e57a6affeab456fd" }
+-craft-lottie = { git = "https://github.com/storytold/craft-libs", rev = "83cb1133dd2bdd0d655ba2300f88863f0f53db0b" }
++craft-video = { path = "../craft-libs-fd91be74f078d7062945ff6512cf65afea0c73ac/crates/video", default-features = false, features = ["screen-video"] }
++craft-palette = { path = "../craft-libs-de97c35f2b2af01c62371647e57a6affeab456fd/crates/palette" }
++craft-lottie = { path = "../craft-libs-83cb1133dd2bdd0d655ba2300f88863f0f53db0b/crates/lottie" }
+ anicraft-geom = { path = "crates/geom" }
+ anicraft-doc = { path = "crates/doc" }
+ anicraft-render = { path = "crates/render" }
+@@ -32,27 +32,25 @@
+ anicraft-audio = { path = "crates/audio" }
+ anicraft-gpu = { path = "crates/gpu" }
+ anicraft-guide = { path = "crates/guide" }
+-craft-anicraft-format = { git = "https://github.com/storytold/craft-libs", rev = "08da5e1486ee640de1d2cccd8fe8dd32b1d3b62c" }
+-craft-svg = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d20a82481b1f7b1d32c818b19c620338af9755d3", default-features = false }
+-craft-mime = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "f0f4758c01581d79577b9bf5046c06f4e77b1f18" }
+-craft-html = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "f0f4758c01581d79577b9bf5046c06f4e77b1f18", default-features = false }
+-craft-audio = { git = "https://github.com/storytold/craft-libs", rev = "e2bf53f2bdba4828e21097774a568ed9c74b0004", default-features = false, features = ["decode", "pcm-encode"] }
+-craft-gif = { git = "https://github.com/storytold/craft-libs", rev = "f0f4758c01581d79577b9bf5046c06f4e77b1f18" }
+-# Isolate the already-merged APNG container from the existing raster-codec pin.
+-craft-apng-container = { package = "craft-image-codecs", version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "55b1d7f3c598b600a130ae63f4a40334a230ae7b", default-features = false }
+-craft-image-codecs = { git = "https://github.com/storytold/craft-libs", rev = "f0f4758c01581d79577b9bf5046c06f4e77b1f18" }
+-craft-webp = { git = "https://github.com/storytold/craft-libs", rev = "0c144b7d983899d4b5b281046dd03a8b1ab35fbb" }
+-craft-xfl = { git = "https://github.com/storytold/craft-libs", rev = "b67b9f90c50091a3090f93fa054c34e409edba11" }
++craft-anicraft-format = { path = "../craft-libs-08da5e1486ee640de1d2cccd8fe8dd32b1d3b62c/crates/anicraft-format" }
++craft-svg = { version = "0.1.0", path = "../craft-libs-d20a82481b1f7b1d32c818b19c620338af9755d3/crates/svg", default-features = false }
++craft-mime = { version = "0.1.0", path = "../craft-libs-f0f4758c01581d79577b9bf5046c06f4e77b1f18/crates/mime" }
++craft-html = { version = "0.1.0", path = "../craft-libs-f0f4758c01581d79577b9bf5046c06f4e77b1f18/crates/html", default-features = false }
++craft-audio = { path = "../craft-libs-e2bf53f2bdba4828e21097774a568ed9c74b0004/crates/audio", default-features = false, features = ["decode", "pcm-encode"] }
++craft-gif = { path = "../craft-libs-f0f4758c01581d79577b9bf5046c06f4e77b1f18/crates/gif" }
++craft-image-codecs = { path = "../craft-libs-55b1d7f3c598b600a130ae63f4a40334a230ae7b/crates/image-codecs" }
++craft-webp = { path = "../craft-libs-0c144b7d983899d4b5b281046dd03a8b1ab35fbb/crates/webp" }
++craft-xfl = { path = "../craft-libs-b67b9f90c50091a3090f93fa054c34e409edba11/crates/xfl" }
+ # Delimited text (CSV, TSV) for data tables (ADR 0118): encoding and delimiter detection and a
+ # bounded record parser. The same reviewed commit as craft-mime and craft-gif.
+-craft-csv = { git = "https://github.com/storytold/craft-libs", rev = "f0f4758c01581d79577b9bf5046c06f4e77b1f18" }
+-craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "b67b9f90c50091a3090f93fa054c34e409edba11" }
++craft-csv = { path = "../craft-libs-f0f4758c01581d79577b9bf5046c06f4e77b1f18/crates/csv" }
++craft-xml = { path = "../craft-libs-d20a82481b1f7b1d32c818b19c620338af9755d3/crates/xml" }
+ # The compound binary container ([MS-CFB]) of legacy Flash 8–CS4 .fla files (ADR 0120). The same
+ # reviewed commit as craft-xfl and craft-xml.
+-craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "b67b9f90c50091a3090f93fa054c34e409edba11" }
++craft-cfb = { path = "../craft-libs-b67b9f90c50091a3090f93fa054c34e409edba11/crates/cfb" }
+ # The Unicode bidi algorithm (UAX #9) for text that mixes directions (ADR 0130): only the `bidi`
+ # module, which brings unicode-bidi and unicode-bidi-mirroring (both MIT OR Apache-2.0).
+-craft-text = { git = "https://github.com/storytold/craft-libs", rev = "f0f4758c01581d79577b9bf5046c06f4e77b1f18", default-features = false, features = ["bidi"] }
++craft-text = { path = "../craft-libs-f0f4758c01581d79577b9bf5046c06f4e77b1f18/crates/text", default-features = false, features = ["bidi"] }
+ # The GPU stage (ADR 0019) uses the wgpu that eframe's egui-wgpu brings, with the same
+ # (default) features, so the tree keeps one wgpu build.
+ wgpu = "30"
+--- a/anicraft-0.3.0/crates/engine/Cargo.toml
++++ b/anicraft-0.3.0/crates/engine/Cargo.toml
+@@ -25,7 +25,6 @@
+ web-time.workspace = true
+ craft-gif.workspace = true
+ craft-image-codecs.workspace = true
+-craft-apng-container.workspace = true
+ craft-webp.workspace = true
+ regex.workspace = true
+ # CSV and TSV data tables (ADR 0118).
+--- a/anicraft-0.3.0/crates/engine/src/anim.rs
++++ b/anicraft-0.3.0/crates/engine/src/anim.rs
+@@ -277,7 +277,7 @@
+ /// The shared container owns PNG chunks, CRCs and APNG sequence validation.
+ /// Frame selection, compression and exact rational timing remain AniCraft policy.
+ fn apng_file(w: u32, h: u32, plays: u32, frames: &[(&Encoded, (u16, u16))]) -> Result<Vec<u8>> {
+-    use craft_apng_container::apng::Frame;
++    use craft_image_codecs::apng::Frame;
+     // Bound the output by the already-compressed payloads plus exact framing.
+     // Pixel/frame budgets are enforced before rendering, unchanged by this adapter.
+     let budget = frames
+@@ -298,7 +298,7 @@
+             data: &f.data,
+         })
+         .collect();
+-    craft_apng_container::apng::encode(w, h, plays, &frames, budget).map_err(|e| EngineError::Format(e.to_string()))
++    craft_image_codecs::apng::encode(w, h, plays, &frames, budget).map_err(|e| EngineError::Format(e.to_string()))
+ }
+ 
+ /// The animated WebP container is shared; frame selection, delta rectangles and timing
+--- a/craft-libs-b67b9f90c50091a3090f93fa054c34e409edba11/Cargo.toml
++++ b/craft-libs-b67b9f90c50091a3090f93fa054c34e409edba11/Cargo.toml
+@@ -156,7 +156,7 @@
+ craft-xlsx = { path = "crates/xlsx" }
+ indd = { git = "https://github.com/storytold/indd-utils", rev = "7f3060e5bce78d21ea70e0d5eacb96edce15dfbe" }
+ craft-xcf = { path = "crates/xcf" }
+-craft-xml = { path = "crates/xml" }
++craft-xml = { path = "../craft-libs-d20a82481b1f7b1d32c818b19c620338af9755d3/crates/xml" }
+ craft-zip = { path = "crates/zip" }
+ craft-y4m = { path = "crates/y4m" }
+ craft-epub = { path = "crates/epub" }
+--- a/craft-libs-e2bf53f2bdba4828e21097774a568ed9c74b0004/Cargo.toml
++++ b/craft-libs-e2bf53f2bdba4828e21097774a568ed9c74b0004/Cargo.toml
+@@ -118,7 +118,7 @@
+ craft-macho = { path = "crates/macho" }
+ craft-math = { path = "crates/math" }
+ # No default features: craft-audio turns on the craft-media modules each of its features needs.
+-craft-media = { path = "crates/media", default-features = false }
++craft-media = { path = "../craft-libs-fd91be74f078d7062945ff6512cf65afea0c73ac/crates/media", default-features = false }
+ craft-media-source = { path = "crates/media-source" }
+ craft-materialx = { path = "crates/materialx" }
+ craft-media-testkit = { path = "crates/media-testkit" }
+@@ -181,7 +181,7 @@
+ craft-xlsx = { path = "crates/xlsx" }
+ indd = { git = "https://github.com/storytold/indd-utils", rev = "7f3060e5bce78d21ea70e0d5eacb96edce15dfbe" }
+ craft-xcf = { path = "crates/xcf" }
+-craft-xml = { path = "crates/xml" }
++craft-xml = { path = "../craft-libs-d20a82481b1f7b1d32c818b19c620338af9755d3/crates/xml" }
+ craft-zip = { path = "crates/zip" }
+ craft-y4m = { path = "crates/y4m" }
+ craft-sniff = { path = "crates/sniff" }

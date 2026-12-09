@@ -798,15 +798,13 @@ CRATES="
 	zvariant_utils@4.2.0
 "
 
-inherit artcraft-cargo cargo desktop xdg
+inherit cargo desktop xdg
 
 DESCRIPTION="Software inspection and clean-room development tool"
 HOMEPAGE="https://github.com/storytold/craft-anything"
 SRC_URI="
 	https://github.com/storytold/${PN}/archive/refs/tags/v${PV}.tar.gz -> ${P}.tar.gz
 	${CARGO_CRATE_URIS}
-	https://github.com/storytold/craft-libs/archive/6ac2a6a34ae83fc0f0bfb25a569ba6388b72266a.tar.gz
-		-> craft-libs-6ac2a6a34ae83fc0f0bfb25a569ba6388b72266a.gh.tar.gz
 "
 
 LICENSE="|| ( Apache-2.0 MIT )"
@@ -847,6 +845,10 @@ DEPEND="
 "
 
 PATCHES=( "${FILESDIR}/${P}-portage-updates.patch" )
+
+src_configure() {
+	cargo_src_configure --offline -p "${PN}" -p "${PN}-cli"
+}
 
 src_install() {
 	local app_id="ai.storyteller.${PN}"

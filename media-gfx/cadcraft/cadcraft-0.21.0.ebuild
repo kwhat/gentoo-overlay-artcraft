@@ -669,19 +669,67 @@ CRATES="
 	zvariant_utils@4.2.0
 "
 
-inherit artcraft-cargo cargo desktop shell-completion toolchain-funcs xdg
+craft_libs_git="https://github.com/storytold/craft-libs;8fa4db64a9bb943520259ea95331a303ba788f21"
+vectorcraft_git="https://github.com/storytold/vectorcraft;6b3a6b8788ebcb420d69449199cbdf323888d27e"
+
+declare -A GIT_CRATES=(
+	[craft-appkit]="${craft_libs_git};craft-libs-%commit%/crates/appkit"
+	[craft-atomic]="${craft_libs_git};craft-libs-%commit%/crates/atomic"
+	[craft-behavior]="${craft_libs_git};craft-libs-%commit%/crates/behavior"
+	[craft-cloud-ui]="${craft_libs_git};craft-libs-%commit%/crates/cloud-ui"
+	[craft-codepage]="${craft_libs_git};craft-libs-%commit%/crates/codepage"
+	[craft-csv]="${craft_libs_git};craft-libs-%commit%/crates/csv"
+	[craft-dds]="${craft_libs_git};craft-libs-%commit%/crates/dds"
+	[craft-docpath]="${craft_libs_git};craft-libs-%commit%/crates/docpath"
+	[craft-dwg]="${craft_libs_git};craft-libs-%commit%/crates/dwg"
+	[craft-dxf]="${craft_libs_git};craft-libs-%commit%/crates/dxf"
+	[craft-font-catalog]="${craft_libs_git};craft-libs-%commit%/crates/font-catalog"
+	[craft-fonts-build]="${craft_libs_git};craft-libs-%commit%/crates/fonts-build"
+	[craft-host]="${craft_libs_git};craft-libs-%commit%/crates/host"
+	[craft-i18n]="${craft_libs_git};craft-libs-%commit%/crates/i18n"
+	[craft-image-codecs]="${craft_libs_git};craft-libs-%commit%/crates/image-codecs"
+	[craft-jpeg]="${craft_libs_git};craft-libs-%commit%/crates/jpeg"
+	[craft-jsonrpc]="${craft_libs_git};craft-libs-%commit%/crates/jsonrpc"
+	[craft-keymap]="${craft_libs_git};craft-libs-%commit%/crates/keymap"
+	[craft-mcp]="${craft_libs_git};craft-libs-%commit%/crates/mcp"
+	[craft-metadata]="${craft_libs_git};craft-libs-%commit%/crates/metadata"
+	[craft-mime]="${craft_libs_git};craft-libs-%commit%/crates/mime"
+	[craft-pdf]="${craft_libs_git};craft-libs-%commit%/crates/pdf"
+	[craft-platform]="${craft_libs_git};craft-libs-%commit%/crates/platform"
+	[craft-quit]="${craft_libs_git};craft-libs-%commit%/crates/quit"
+	[craft-settings]="${craft_libs_git};craft-libs-%commit%/crates/settings"
+	[craft-shx]="${craft_libs_git};craft-libs-%commit%/crates/shx"
+	[craft-svg]="${craft_libs_git};craft-libs-%commit%/crates/svg"
+	[craft-theme]="${craft_libs_git};craft-libs-%commit%/crates/theme"
+	[craft-tiff]="${craft_libs_git};craft-libs-%commit%/crates/tiff"
+	[craft-tracked]="${craft_libs_git};craft-libs-%commit%/crates/tracked"
+	[craft-ui]="${craft_libs_git};craft-libs-%commit%/crates/ui"
+	[craft-ui-canvas]="${craft_libs_git};craft-libs-%commit%/crates/ui-canvas"
+	[craft-ui-contract]="${craft_libs_git};craft-libs-%commit%/crates/ui-contract"
+	[craft-ui-macros]="${craft_libs_git};craft-libs-%commit%/crates/ui-macros"
+	[craft-ui-panels]="${craft_libs_git};craft-libs-%commit%/crates/ui-panels"
+	[craft-ui-patterns]="${craft_libs_git};craft-libs-%commit%/crates/ui-patterns"
+	[craft-ui-shell]="${craft_libs_git};craft-libs-%commit%/crates/ui-shell"
+	[craft-ui-widgets]="${craft_libs_git};craft-libs-%commit%/crates/ui-widgets"
+	[craft-update]="${craft_libs_git};craft-libs-%commit%/crates/update"
+	[craft-web-api]="${craft_libs_git};craft-libs-%commit%/crates/web-api"
+	[craft-web-host]="${craft_libs_git};craft-libs-%commit%/crates/web-host"
+	[craft-win32]="${craft_libs_git};craft-libs-%commit%/crates/win32"
+	[craft-window]="${craft_libs_git};craft-libs-%commit%/crates/window"
+	[craft-xml]="${craft_libs_git};craft-libs-%commit%/crates/xml"
+	[vectorcraft-geom]="${vectorcraft_git};vectorcraft-%commit%/crates/geom"
+	[vectorcraft-pathops]="${vectorcraft_git};vectorcraft-%commit%/crates/pathops"
+)
+
+inherit cargo desktop shell-completion toolchain-funcs xdg
 
 DESCRIPTION="Native parametric CAD application written in Rust"
 HOMEPAGE="https://github.com/storytold/cadcraft"
 SRC_URI="
 	https://github.com/storytold/${PN}/archive/refs/tags/v${PV}.tar.gz -> ${P}.tar.gz
 	${CARGO_CRATE_URIS}
-	https://github.com/storytold/craft-libs/archive/8fa4db64a9bb943520259ea95331a303ba788f21.tar.gz
-		-> craft-libs-8fa4db64a9bb943520259ea95331a303ba788f21.gh.tar.gz
 	https://github.com/storytold/egui/archive/b9770908e0f304896f9658d239a7b29cf8af1564.tar.gz
 		-> egui-b9770908e0f304896f9658d239a7b29cf8af1564.gh.tar.gz
-	https://github.com/storytold/vectorcraft/archive/6b3a6b8788ebcb420d69449199cbdf323888d27e.tar.gz
-		-> vectorcraft-6b3a6b8788ebcb420d69449199cbdf323888d27e.gh.tar.gz
 	https://github.com/storytold/winit/archive/a517b3846ee8457d84ee4975110bfda6797c44dc.tar.gz
 		-> winit-a517b3846ee8457d84ee4975110bfda6797c44dc.gh.tar.gz
 "
@@ -724,6 +772,40 @@ DEPEND="
 "
 
 PATCHES=( "${FILESDIR}/${P}-portage-updates.patch" )
+
+src_unpack() {
+	cargo_src_unpack
+
+	local craft_libs_dir="${WORKDIR}/craft-libs-8fa4db64a9bb943520259ea95331a303ba788f21"
+	local egui_dir="${WORKDIR}/egui-b9770908e0f304896f9658d239a7b29cf8af1564"
+
+	# Use the unpacked sources for the workspace's crates.io overrides.
+	cat >> "${ECARGO_HOME}/config.toml" <<-EOF || die
+		[patch.crates-io]
+		ecolor = { path = "${egui_dir}/crates/ecolor" }
+		eframe = { path = "${egui_dir}/crates/eframe" }
+		egui = { path = "${egui_dir}/crates/egui" }
+		egui-wgpu = { path = "${egui_dir}/crates/egui-wgpu" }
+		egui-winit = { path = "${egui_dir}/crates/egui-winit" }
+		egui_extras = { path = "${egui_dir}/crates/egui_extras" }
+		egui_glow = { path = "${egui_dir}/crates/egui_glow" }
+		egui_kittest = { path = "${egui_dir}/crates/egui_kittest" }
+		emath = { path = "${egui_dir}/crates/emath" }
+		epaint = { path = "${egui_dir}/crates/epaint" }
+		epaint_default_fonts = { path = "${egui_dir}/crates/epaint_default_fonts" }
+		hayro-cmap = { path = "${craft_libs_dir}/vendor/hayro-cmap" }
+		hayro-interpret = { path = "${craft_libs_dir}/vendor/hayro-interpret" }
+		hayro-jbig2 = { path = "${craft_libs_dir}/vendor/hayro-jbig2" }
+		hayro-postscript = { path = "${craft_libs_dir}/vendor/hayro-postscript" }
+		hayro-syntax = { path = "${craft_libs_dir}/vendor/hayro-syntax" }
+		krilla = { path = "${craft_libs_dir}/vendor/krilla", version = "=0.8.2" }
+		winit = { path = "${WORKDIR}/winit-a517b3846ee8457d84ee4975110bfda6797c44dc" }
+	EOF
+}
+
+src_configure() {
+	cargo_src_configure --offline -p "${PN}" -p "${PN}-cli"
+}
 
 src_compile() {
 	# The release archive carries this commit but has no Git working tree.

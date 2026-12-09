@@ -840,7 +840,99 @@ CRATES="
 	zvariant_utils@4.2.0
 "
 
-inherit cargo artcraft-cargo desktop xdg
+CRAFT_LIBS="https://github.com/storytold/craft-libs;9888a585552d872ec94734daf064f96a0a25c41e"
+CRAFT_NIGHTLY="https://github.com/storytold/craft-libs;8945bdb09b36245a1d442438ce8876377ef430d0"
+WINPRINT_GDI="https://github.com/storytold/winprint.rs;64e7afd4d1483512385012c340ecaaaf0f3beb7f"
+VECTORCRAFT="https://github.com/storytold/vectorcraft;6b3a6b8788ebcb420d69449199cbdf323888d27e"
+WINPRINT="https://github.com/storytold/winprint.rs;8ae097ef941b432b0e7671b1ec3a506800e65e57"
+
+declare -A GIT_CRATES=(
+	[craft]="${CRAFT_LIBS};craft-libs-%commit%/crates/craft"
+	[craft-atomic]="${CRAFT_LIBS};craft-libs-%commit%/crates/atomic"
+	[craft-automation]="${CRAFT_LIBS};craft-libs-%commit%/crates/automation"
+	[craft-behavior]="${CRAFT_LIBS};craft-libs-%commit%/crates/behavior"
+	[craft-browse]="${CRAFT_LIBS};craft-libs-%commit%/crates/browse"
+	[craft-cfb]="${CRAFT_LIBS};craft-libs-%commit%/crates/cfb"
+	[craft-cloud-ui]="${CRAFT_LIBS};craft-libs-%commit%/crates/cloud-ui"
+	[craft-cms]="${CRAFT_LIBS};craft-libs-%commit%/crates/cms"
+	[craft-codepage]="${CRAFT_LIBS};craft-libs-%commit%/crates/codepage"
+	[craft-color-ui]="${CRAFT_LIBS};craft-libs-%commit%/crates/color-ui"
+	[craft-control]="${CRAFT_LIBS};craft-libs-%commit%/crates/control"
+	[craft-csv]="${CRAFT_LIBS};craft-libs-%commit%/crates/csv"
+	[craft-dds]="${CRAFT_LIBS};craft-libs-%commit%/crates/dds"
+	[craft-dialogs]="${CRAFT_LIBS};craft-libs-%commit%/crates/dialogs"
+	[craft-docpath]="${CRAFT_LIBS};craft-libs-%commit%/crates/docpath"
+	[craft-docx]="${CRAFT_LIBS};craft-libs-%commit%/crates/docx"
+	[craft-draw]="${CRAFT_LIBS};craft-libs-%commit%/crates/draw"
+	[craft-drawingml]="${CRAFT_LIBS};craft-libs-%commit%/crates/drawingml"
+	[craft-flow]="${CRAFT_LIBS};craft-libs-%commit%/crates/flow"
+	[craft-font-catalog]="${CRAFT_LIBS};craft-libs-%commit%/crates/font-catalog"
+	[craft-font-manager]="${CRAFT_LIBS};craft-libs-%commit%/crates/font-manager"
+	[craft-font-store]="${CRAFT_LIBS};craft-libs-%commit%/crates/font-store"
+	[craft-fonts-build]="${CRAFT_LIBS};craft-libs-%commit%/crates/fonts-build"
+	[craft-host]="${CRAFT_LIBS};craft-libs-%commit%/crates/host"
+	[craft-html]="${CRAFT_LIBS};craft-libs-%commit%/crates/html"
+	[craft-i18n]="${CRAFT_LIBS};craft-libs-%commit%/crates/i18n"
+	[craft-image-codecs]="${CRAFT_LIBS};craft-libs-%commit%/crates/image-codecs"
+	[craft-imaging]="${CRAFT_LIBS};craft-libs-%commit%/crates/imaging"
+	[craft-jpeg]="${CRAFT_LIBS};craft-libs-%commit%/crates/jpeg"
+	[craft-jsonrpc]="${CRAFT_LIBS};craft-libs-%commit%/crates/jsonrpc"
+	[craft-keymap]="${CRAFT_LIBS};craft-libs-%commit%/crates/keymap"
+	[craft-markdown]="${CRAFT_LIBS};craft-libs-%commit%/crates/markdown"
+	[craft-math]="${CRAFT_LIBS};craft-libs-%commit%/crates/math"
+	[craft-mcp-server]="${CRAFT_LIBS};craft-libs-%commit%/crates/mcp-server"
+	[craft-menu]="${CRAFT_LIBS};craft-libs-%commit%/crates/menu"
+	[craft-metadata]="${CRAFT_LIBS};craft-libs-%commit%/crates/metadata"
+	[craft-metafile]="${CRAFT_LIBS};craft-libs-%commit%/crates/metafile"
+	[craft-mime]="${CRAFT_LIBS};craft-libs-%commit%/crates/mime"
+	[craft-offcrypto]="${CRAFT_LIBS};craft-libs-%commit%/crates/offcrypto"
+	[craft-opc]="${CRAFT_LIBS};craft-libs-%commit%/crates/opc"
+	[craft-pages]="${CRAFT_LIBS};craft-libs-%commit%/crates/pages"
+	[craft-pdf]="${CRAFT_LIBS};craft-libs-%commit%/crates/pdf"
+	[craft-pkcs7]="${CRAFT_LIBS};craft-libs-%commit%/crates/pkcs7"
+	[craft-platform]="${CRAFT_LIBS};craft-libs-%commit%/crates/platform"
+	[craft-pptx]="${CRAFT_LIBS};craft-libs-%commit%/crates/pptx"
+	[craft-prc]="${CRAFT_LIBS};craft-libs-%commit%/crates/prc"
+	[craft-print]="${CRAFT_LIBS};craft-libs-%commit%/crates/print"
+	[craft-quit]="${CRAFT_LIBS};craft-libs-%commit%/crates/quit"
+	[craft-review]="${CRAFT_LIBS};craft-libs-%commit%/crates/review"
+	[craft-rtf]="${CRAFT_LIBS};craft-libs-%commit%/crates/rtf"
+	[craft-settings]="${CRAFT_LIBS};craft-libs-%commit%/crates/settings"
+	[craft-stream-codecs]="${CRAFT_LIBS};craft-libs-%commit%/crates/stream-codecs"
+	[craft-svg]="${CRAFT_LIBS};craft-libs-%commit%/crates/svg"
+	[craft-table]="${CRAFT_LIBS};craft-libs-%commit%/crates/table"
+	[craft-text]="${CRAFT_LIBS};craft-libs-%commit%/crates/text"
+	[craft-theme]="${CRAFT_LIBS};craft-libs-%commit%/crates/theme"
+	[craft-theme-store]="${CRAFT_LIBS};craft-libs-%commit%/crates/theme-store"
+	[craft-tiff]="${CRAFT_LIBS};craft-libs-%commit%/crates/tiff"
+	[craft-time]="${CRAFT_LIBS};craft-libs-%commit%/crates/time"
+	[craft-timeline]="${CRAFT_LIBS};craft-libs-%commit%/crates/timeline"
+	[craft-tracked]="${CRAFT_LIBS};craft-libs-%commit%/crates/tracked"
+	[craft-ui]="${CRAFT_LIBS};craft-libs-%commit%/crates/ui"
+	[craft-ui-canvas]="${CRAFT_LIBS};craft-libs-%commit%/crates/ui-canvas"
+	[craft-ui-contract]="${CRAFT_LIBS};craft-libs-%commit%/crates/ui-contract"
+	[craft-ui-macros]="${CRAFT_LIBS};craft-libs-%commit%/crates/ui-macros"
+	[craft-ui-panels]="${CRAFT_LIBS};craft-libs-%commit%/crates/ui-panels"
+	[craft-ui-patterns]="${CRAFT_LIBS};craft-libs-%commit%/crates/ui-patterns"
+	[craft-ui-shell]="${CRAFT_LIBS};craft-libs-%commit%/crates/ui-shell"
+	[craft-ui-widgets]="${CRAFT_LIBS};craft-libs-%commit%/crates/ui-widgets"
+	[craft-web-api]="${CRAFT_LIBS};craft-libs-%commit%/crates/web-api"
+	[craft-web-host]="${CRAFT_LIBS};craft-libs-%commit%/crates/web-host"
+	[craft-win32]="${CRAFT_LIBS};craft-libs-%commit%/crates/win32"
+	[craft-window]="${CRAFT_LIBS};craft-libs-%commit%/crates/window"
+	[craft-wordmodel]="${CRAFT_LIBS};craft-libs-%commit%/crates/wordmodel"
+	[craft-xfa]="${CRAFT_LIBS};craft-libs-%commit%/crates/xfa"
+	[craft-xfdf]="${CRAFT_LIBS};craft-libs-%commit%/crates/xfdf"
+	[craft-xml]="${CRAFT_LIBS};craft-libs-%commit%/crates/xml"
+	[craft-zip]="${CRAFT_LIBS};craft-libs-%commit%/crates/zip"
+	[craft-nightly]="${CRAFT_NIGHTLY};craft-libs-%commit%/crates/nightly"
+	[craft-winprint-gdi]="${WINPRINT_GDI};winprint.rs-%commit%/crates/gdi"
+	[vectorcraft-geom]="${VECTORCRAFT};vectorcraft-%commit%/crates/geom"
+	[vectorcraft-pathops]="${VECTORCRAFT};vectorcraft-%commit%/crates/pathops"
+	[winprint]="${WINPRINT};winprint.rs-%commit%"
+)
+
+inherit cargo desktop xdg
 
 DESCRIPTION="Native PDF editor written in Rust"
 HOMEPAGE="https://github.com/storytold/pdfcraft"
@@ -849,22 +941,10 @@ SRC_URI="
 	${CARGO_CRATE_URIS}
 	https://github.com/storytold/craft-i18n/archive/866aff71dd63d8369eb100b9c432b5af1400c22a.tar.gz
 		-> craft-i18n-866aff71dd63d8369eb100b9c432b5af1400c22a.gh.tar.gz
-	https://github.com/storytold/craft-libs/archive/8945bdb09b36245a1d442438ce8876377ef430d0.tar.gz
-		-> craft-libs-8945bdb09b36245a1d442438ce8876377ef430d0.gh.tar.gz
-	https://github.com/storytold/craft-libs/archive/9888a585552d872ec94734daf064f96a0a25c41e.tar.gz
-		-> craft-libs-9888a585552d872ec94734daf064f96a0a25c41e.gh.tar.gz
 	https://github.com/storytold/egui/archive/f5025284445ea19c35f746d96fc0b75468b3f560.tar.gz
 		-> egui-f5025284445ea19c35f746d96fc0b75468b3f560.gh.tar.gz
-	https://github.com/storytold/vectorcraft/archive/6b3a6b8788ebcb420d69449199cbdf323888d27e.tar.gz
-		-> vectorcraft-6b3a6b8788ebcb420d69449199cbdf323888d27e.gh.tar.gz
 	https://github.com/storytold/winit/archive/0dfcec0eb62fda5904137a63a6dd0c3d83295f45.tar.gz
 		-> winit-0dfcec0eb62fda5904137a63a6dd0c3d83295f45.gh.tar.gz
-	https://github.com/storytold/winprint.rs/archive/5f80b9baf6b58937c401656634e42d33f00ddf49.tar.gz
-		-> winprint.rs-5f80b9baf6b58937c401656634e42d33f00ddf49.gh.tar.gz
-	https://github.com/storytold/winprint.rs/archive/64e7afd4d1483512385012c340ecaaaf0f3beb7f.tar.gz
-		-> winprint.rs-64e7afd4d1483512385012c340ecaaaf0f3beb7f.gh.tar.gz
-	https://github.com/storytold/winprint.rs/archive/8ae097ef941b432b0e7671b1ec3a506800e65e57.tar.gz
-		-> winprint.rs-8ae097ef941b432b0e7671b1ec3a506800e65e57.gh.tar.gz
 	https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt -> pdfcraft-model-CC-BY-SA-4.0.txt
 	https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.onnx -> pdfcraft-text-detection.onnx
 	https://ocrs-models.s3-accelerate.amazonaws.com/text-recognition.onnx -> pdfcraft-text-recognition.onnx
@@ -917,7 +997,9 @@ src_configure() {
 	export CRAFT_I18N_DIR="${WORKDIR}/craft-i18n-${i18n_revision}"
 	export CRAFT_I18N_REQUIRED=1
 
-	artcraft-cargo_src_configure
+	# Refresh the lockfile for the local patches and the shared winprint pin.
+	cargo_env "${CARGO}" metadata --offline --format-version 1 >/dev/null || die
+	cargo_src_configure --offline -p "${PN}" -p "${PN}-cli"
 }
 
 src_install() {

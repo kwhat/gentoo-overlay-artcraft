@@ -585,15 +585,27 @@ CRATES="
 	zvariant_utils@4.2.0
 "
 
-inherit artcraft-cargo cargo desktop xdg
+craft_libs_git="https://github.com/storytold/craft-libs;6e03f65bf45181db77ba6229716e6624db9eb25b"
+
+declare -A GIT_CRATES=(
+	[craft-dialogs]="${craft_libs_git};craft-libs-%commit%/crates/dialogs"
+	[craft-fonts-build]="${craft_libs_git};craft-libs-%commit%/crates/fonts-build"
+	[craft-i18n]="${craft_libs_git};craft-libs-%commit%/crates/i18n"
+	[craft-keymap]="${craft_libs_git};craft-libs-%commit%/crates/keymap"
+	[craft-menu]="${craft_libs_git};craft-libs-%commit%/crates/menu"
+	[craft-quit]="${craft_libs_git};craft-libs-%commit%/crates/quit"
+	[craft-ui]="${craft_libs_git};craft-libs-%commit%/crates/ui"
+	[craft-update]="${craft_libs_git};craft-libs-%commit%/crates/update"
+	[craft-window]="${craft_libs_git};craft-libs-%commit%/crates/window"
+)
+
+inherit cargo desktop xdg
 
 DESCRIPTION="Node-based procedural material designer"
 HOMEPAGE="https://github.com/storytold/materialcraft"
 SRC_URI="
 	https://github.com/storytold/${PN}/archive/refs/tags/v${PV}.tar.gz -> ${P}.tar.gz
 	${CARGO_CRATE_URIS}
-	https://github.com/storytold/craft-libs/archive/6e03f65bf45181db77ba6229716e6624db9eb25b.tar.gz
-		-> craft-libs-6e03f65bf45181db77ba6229716e6624db9eb25b.gh.tar.gz
 	https://github.com/storytold/egui/archive/6d518fc799681571963842f95b55a6b68431b15a.tar.gz
 		-> egui-6d518fc799681571963842f95b55a6b68431b15a.gh.tar.gz
 	https://github.com/storytold/winit/archive/a517b3846ee8457d84ee4975110bfda6797c44dc.tar.gz
@@ -638,6 +650,32 @@ DEPEND="
 "
 
 PATCHES=( "${FILESDIR}/${P}-portage-updates.patch" )
+
+src_unpack() {
+	cargo_src_unpack
+
+	local egui_dir="${WORKDIR}/egui-6d518fc799681571963842f95b55a6b68431b15a"
+
+	# Use the unpacked sources for the workspace's crates.io overrides.
+	cat >> "${ECARGO_HOME}/config.toml" <<-EOF || die
+		[patch.crates-io]
+		ecolor = { path = "${egui_dir}/crates/ecolor" }
+		eframe = { path = "${egui_dir}/crates/eframe" }
+		egui = { path = "${egui_dir}/crates/egui" }
+		egui-wgpu = { path = "${egui_dir}/crates/egui-wgpu" }
+		egui-winit = { path = "${egui_dir}/crates/egui-winit" }
+		egui_glow = { path = "${egui_dir}/crates/egui_glow" }
+		egui_kittest = { path = "${egui_dir}/crates/egui_kittest" }
+		emath = { path = "${egui_dir}/crates/emath" }
+		epaint = { path = "${egui_dir}/crates/epaint" }
+		epaint_default_fonts = { path = "${egui_dir}/crates/epaint_default_fonts" }
+		winit = { path = "${WORKDIR}/winit-a517b3846ee8457d84ee4975110bfda6797c44dc" }
+	EOF
+}
+
+src_configure() {
+	cargo_src_configure --offline -p "${PN}" -p "${PN}-cli"
+}
 
 src_install() {
 	local app_id="ai.storyteller.${PN}"

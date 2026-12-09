@@ -742,15 +742,53 @@ CRATES="
 	zvariant_utils@4.2.0
 "
 
-inherit artcraft-cargo cargo desktop xdg
+craft_libs_git="https://github.com/storytold/craft-libs;b2d2a1e948c43d95aa769d4f0a06fe6b869edc39"
+
+declare -A GIT_CRATES=(
+	[craft-cms]="${craft_libs_git};craft-libs-%commit%/crates/cms"
+	[craft-codepage]="${craft_libs_git};craft-libs-%commit%/crates/codepage"
+	[craft-color]="${craft_libs_git};craft-libs-%commit%/crates/color"
+	[craft-color-transform]="${craft_libs_git};craft-libs-%commit%/crates/color-transform"
+	[craft-crw]="${craft_libs_git};craft-libs-%commit%/crates/crw"
+	[craft-dds]="${craft_libs_git};craft-libs-%commit%/crates/dds"
+	[craft-develop]="${craft_libs_git};craft-libs-%commit%/crates/develop"
+	[craft-develop-model]="${craft_libs_git};craft-libs-%commit%/crates/develop-model"
+	[craft-docpath]="${craft_libs_git};craft-libs-%commit%/crates/docpath"
+	[craft-fonts-build]="${craft_libs_git};craft-libs-%commit%/crates/fonts-build"
+	[craft-gainmap]="${craft_libs_git};craft-libs-%commit%/crates/gainmap"
+	[craft-geom]="${craft_libs_git};craft-libs-%commit%/crates/geom"
+	[craft-gif]="${craft_libs_git};craft-libs-%commit%/crates/gif"
+	[craft-heif]="${craft_libs_git};craft-libs-%commit%/crates/heif"
+	[craft-http-url]="${craft_libs_git};craft-libs-%commit%/crates/http-url"
+	[craft-i18n]="${craft_libs_git};craft-libs-%commit%/crates/i18n"
+	[craft-image-codecs]="${craft_libs_git};craft-libs-%commit%/crates/image-codecs"
+	[craft-jpeg]="${craft_libs_git};craft-libs-%commit%/crates/jpeg"
+	[craft-jxl]="${craft_libs_git};craft-libs-%commit%/crates/jxl"
+	[craft-media]="${craft_libs_git};craft-libs-%commit%/crates/media"
+	[craft-metadata]="${craft_libs_git};craft-libs-%commit%/crates/metadata"
+	[craft-mime]="${craft_libs_git};craft-libs-%commit%/crates/mime"
+	[craft-pdf]="${craft_libs_git};craft-libs-%commit%/crates/pdf"
+	[craft-plist]="${craft_libs_git};craft-libs-%commit%/crates/plist"
+	[craft-psd]="${craft_libs_git};craft-libs-%commit%/crates/psd"
+	[craft-raw]="${craft_libs_git};craft-libs-%commit%/crates/raw"
+	[craft-sniff]="${craft_libs_git};craft-libs-%commit%/crates/sniff"
+	[craft-sqlite]="${craft_libs_git};craft-libs-%commit%/crates/sqlite"
+	[craft-tiff]="${craft_libs_git};craft-libs-%commit%/crates/tiff"
+	[craft-ui]="${craft_libs_git};craft-libs-%commit%/crates/ui"
+	[craft-update]="${craft_libs_git};craft-libs-%commit%/crates/update"
+	[craft-video]="${craft_libs_git};craft-libs-%commit%/crates/video"
+	[craft-window]="${craft_libs_git};craft-libs-%commit%/crates/window"
+	[craft-xml]="${craft_libs_git};craft-libs-%commit%/crates/xml"
+	[craft-zip]="${craft_libs_git};craft-libs-%commit%/crates/zip"
+)
+
+inherit cargo desktop xdg
 
 DESCRIPTION="Photo library and non-destructive RAW developer"
 HOMEPAGE="https://github.com/storytold/lightcraft"
 SRC_URI="
 	https://github.com/storytold/${PN}/archive/refs/tags/v${PV}.tar.gz -> ${P}.tar.gz
 	${CARGO_CRATE_URIS}
-	https://github.com/storytold/craft-libs/archive/b2d2a1e948c43d95aa769d4f0a06fe6b869edc39.tar.gz
-		-> craft-libs-b2d2a1e948c43d95aa769d4f0a06fe6b869edc39.gh.tar.gz
 	https://github.com/storytold/egui/archive/6d518fc799681571963842f95b55a6b68431b15a.tar.gz
 		-> egui-6d518fc799681571963842f95b55a6b68431b15a.gh.tar.gz
 	https://github.com/storytold/winit/archive/a517b3846ee8457d84ee4975110bfda6797c44dc.tar.gz
@@ -796,13 +834,39 @@ DEPEND="
 
 PATCHES=( "${FILESDIR}/${P}-portage-updates.patch" )
 
+src_unpack() {
+	cargo_src_unpack
+
+	local egui_dir="${WORKDIR}/egui-6d518fc799681571963842f95b55a6b68431b15a"
+
+	# Use the unpacked sources for the workspace's crates.io overrides.
+	cat >> "${ECARGO_HOME}/config.toml" <<-EOF || die
+		[patch.crates-io]
+		ecolor = { path = "${egui_dir}/crates/ecolor" }
+		eframe = { path = "${egui_dir}/crates/eframe" }
+		egui = { path = "${egui_dir}/crates/egui" }
+		egui-wgpu = { path = "${egui_dir}/crates/egui-wgpu" }
+		egui-winit = { path = "${egui_dir}/crates/egui-winit" }
+		egui_demo_lib = { path = "${egui_dir}/crates/egui_demo_lib" }
+		egui_extras = { path = "${egui_dir}/crates/egui_extras" }
+		egui_glow = { path = "${egui_dir}/crates/egui_glow" }
+		egui_inspection = { path = "${egui_dir}/crates/egui_inspection" }
+		egui_kittest = { path = "${egui_dir}/crates/egui_kittest" }
+		egui_system_font_provider = { path = "${egui_dir}/crates/egui_system_font_provider" }
+		emath = { path = "${egui_dir}/crates/emath" }
+		epaint = { path = "${egui_dir}/crates/epaint" }
+		epaint_default_fonts = { path = "${egui_dir}/crates/epaint_default_fonts" }
+		winit = { path = "${WORKDIR}/winit-a517b3846ee8457d84ee4975110bfda6797c44dc" }
+	EOF
+}
+
 src_configure() {
 	local myfeatures=(
 		$(usev heif "${PN}/heif")
 		$(usev heif "${PN}-cli/heif")
 	)
 
-	artcraft-cargo_src_configure
+	cargo_src_configure --offline -p "${PN}" -p "${PN}-cli"
 }
 
 src_install() {

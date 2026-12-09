@@ -1,14 +1,14 @@
 **This repository contains machine-generated ebuilds that are not suitable for upstream consideration.**
 
-# ArtCraft Gentoo overlay
+# ArtCraft Gentoo Overlay
 
 This overlay packages upstream ArtCraft releases for Gentoo. Portage builds the desktop applications and their command-line tools from source. The ebuilds are keyworded `~amd64`.
 
 | Category | Packages |
 | --- | --- |
-| `app-office` | `deckcraft`, `designcraft`, `gridcraft`, `wordcraft` |
+| `app-office` | `deckcraft`, `designcraft`, `gridcraft`, `pdfcraft`, `wordcraft` |
 | `dev-util` | `craft-anything` |
-| `media-gfx` | `anicraft`, `cadcraft`, `figcraft`, `lightcraft`, `materialcraft`, `pdfcraft`, `photocraft`, `texturecraft`, `vectorcraft` |
+| `media-gfx` | `anicraft`, `cadcraft`, `figcraft`, `lightcraft`, `materialcraft`, `photocraft`, `texturecraft`, `vectorcraft` |
 | `media-sound` | `soundcraft` |
 | `media-video` | `effectcraft`, `filmcraft` |
 

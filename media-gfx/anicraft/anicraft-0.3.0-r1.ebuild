@@ -625,7 +625,7 @@ CRATES="
 	zvariant_utils@4.2.0
 "
 
-inherit artcraft-cargo cargo desktop shell-completion toolchain-funcs xdg
+inherit cargo desktop shell-completion toolchain-funcs xdg
 
 DESCRIPTION="Native 2D animation studio"
 HOMEPAGE="https://github.com/storytold/anicraft"
@@ -638,8 +638,6 @@ SRC_URI="
 		-> craft-libs-0c144b7d983899d4b5b281046dd03a8b1ab35fbb.gh.tar.gz
 	https://github.com/storytold/craft-libs/archive/55b1d7f3c598b600a130ae63f4a40334a230ae7b.tar.gz
 		-> craft-libs-55b1d7f3c598b600a130ae63f4a40334a230ae7b.gh.tar.gz
-	https://github.com/storytold/craft-libs/archive/6ac2a6a34ae83fc0f0bfb25a569ba6388b72266a.tar.gz
-		-> craft-libs-6ac2a6a34ae83fc0f0bfb25a569ba6388b72266a.gh.tar.gz
 	https://github.com/storytold/craft-libs/archive/83cb1133dd2bdd0d655ba2300f88863f0f53db0b.tar.gz
 		-> craft-libs-83cb1133dd2bdd0d655ba2300f88863f0f53db0b.gh.tar.gz
 	https://github.com/storytold/craft-libs/archive/b67b9f90c50091a3090f93fa054c34e409edba11.tar.gz
@@ -696,7 +694,19 @@ DEPEND="
 	x11-libs/libxkbcommon[X]
 "
 
-PATCHES=( "${FILESDIR}/${P}-portage-updates.patch" )
+src_prepare() {
+	eapply "${FILESDIR}/${P}-portage-updates.patch"
+
+	pushd "${WORKDIR}" >/dev/null || die
+	eapply "${FILESDIR}/${P}-cargo-dependencies.patch"
+	popd >/dev/null || die
+
+	eapply_user
+}
+
+src_configure() {
+	cargo_src_configure --offline -p "${PN}" -p "${PN}-cli"
+}
 
 src_compile() {
 	# Keep the example's dev-dependency features out of the shipped binaries.

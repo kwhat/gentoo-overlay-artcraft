@@ -743,21 +743,90 @@ CRATES="
 	zvariant_utils@4.2.0
 "
 
-inherit cargo artcraft-cargo desktop xdg
+craft_ai_integrations_git="https://github.com/storytold/craft-ai-integrations;d94a3593adcff504eaaad9e5aee4c84fd2f07a72"
+craft_libs_git="https://github.com/storytold/craft-libs;d45308b704a4c60e3538c38294b911ba6fa514f0"
+vectorcraft_git="https://github.com/storytold/vectorcraft;6b3a6b8788ebcb420d69449199cbdf323888d27e"
+
+declare -A GIT_CRATES=(
+	[craft-ai-agents]="${craft_ai_integrations_git};craft-ai-integrations-%commit%/crates/app/ai-agents"
+	[craft-appkit]="${craft_libs_git};craft-libs-%commit%/crates/appkit"
+	[craft-atomic]="${craft_libs_git};craft-libs-%commit%/crates/atomic"
+	[craft-automation]="${craft_libs_git};craft-libs-%commit%/crates/automation"
+	[craft-behavior]="${craft_libs_git};craft-libs-%commit%/crates/behavior"
+	[craft-cloud-ui]="${craft_libs_git};craft-libs-%commit%/crates/cloud-ui"
+	[craft-cms]="${craft_libs_git};craft-libs-%commit%/crates/cms"
+	[craft-codepage]="${craft_libs_git};craft-libs-%commit%/crates/codepage"
+	[craft-color]="${craft_libs_git};craft-libs-%commit%/crates/color"
+	[craft-color-transform]="${craft_libs_git};craft-libs-%commit%/crates/color-transform"
+	[craft-control]="${craft_libs_git};craft-libs-%commit%/crates/control"
+	[craft-control-protocol]="${craft_libs_git};craft-libs-%commit%/crates/control-protocol"
+	[craft-crw]="${craft_libs_git};craft-libs-%commit%/crates/crw"
+	[craft-dds]="${craft_libs_git};craft-libs-%commit%/crates/dds"
+	[craft-develop]="${craft_libs_git};craft-libs-%commit%/crates/develop"
+	[craft-develop-model]="${craft_libs_git};craft-libs-%commit%/crates/develop-model"
+	[craft-docpath]="${craft_libs_git};craft-libs-%commit%/crates/docpath"
+	[craft-fig]="${craft_libs_git};craft-libs-%commit%/crates/fig"
+	[craft-figcraft-format]="${craft_libs_git};craft-libs-%commit%/crates/figcraft-format"
+	[craft-figma-rest]="${craft_libs_git};craft-libs-%commit%/crates/figma-rest"
+	[craft-flags]="${craft_libs_git};craft-libs-%commit%/crates/flags"
+	[craft-font-catalog]="${craft_libs_git};craft-libs-%commit%/crates/font-catalog"
+	[craft-font-os-windows]="${craft_libs_git};craft-libs-%commit%/crates/font-os-windows"
+	[craft-font-store]="${craft_libs_git};craft-libs-%commit%/crates/font-store"
+	[craft-fonts-build]="${craft_libs_git};craft-libs-%commit%/crates/fonts-build"
+	[craft-geom]="${craft_libs_git};craft-libs-%commit%/crates/geom"
+	[craft-gif]="${craft_libs_git};craft-libs-%commit%/crates/gif"
+	[craft-heif]="${craft_libs_git};craft-libs-%commit%/crates/heif"
+	[craft-host]="${craft_libs_git};craft-libs-%commit%/crates/host"
+	[craft-i18n]="${craft_libs_git};craft-libs-%commit%/crates/i18n"
+	[craft-image-codecs]="${craft_libs_git};craft-libs-%commit%/crates/image-codecs"
+	[craft-jpeg]="${craft_libs_git};craft-libs-%commit%/crates/jpeg"
+	[craft-keymap]="${craft_libs_git};craft-libs-%commit%/crates/keymap"
+	[craft-kiwi]="${craft_libs_git};craft-libs-%commit%/crates/kiwi"
+	[craft-media]="${craft_libs_git};craft-libs-%commit%/crates/media"
+	[craft-menu]="${craft_libs_git};craft-libs-%commit%/crates/menu"
+	[craft-metadata]="${craft_libs_git};craft-libs-%commit%/crates/metadata"
+	[craft-nightly]="${craft_libs_git};craft-libs-%commit%/crates/nightly"
+	[craft-pdf]="${craft_libs_git};craft-libs-%commit%/crates/pdf"
+	[craft-penpot]="${craft_libs_git};craft-libs-%commit%/crates/penpot"
+	[craft-platform]="${craft_libs_git};craft-libs-%commit%/crates/platform"
+	[craft-quit]="${craft_libs_git};craft-libs-%commit%/crates/quit"
+	[craft-raw]="${craft_libs_git};craft-libs-%commit%/crates/raw"
+	[craft-settings]="${craft_libs_git};craft-libs-%commit%/crates/settings"
+	[craft-sketch]="${craft_libs_git};craft-libs-%commit%/crates/sketch"
+	[craft-svg]="${craft_libs_git};craft-libs-%commit%/crates/svg"
+	[craft-theme]="${craft_libs_git};craft-libs-%commit%/crates/theme"
+	[craft-tiff]="${craft_libs_git};craft-libs-%commit%/crates/tiff"
+	[craft-tracked]="${craft_libs_git};craft-libs-%commit%/crates/tracked"
+	[craft-ui]="${craft_libs_git};craft-libs-%commit%/crates/ui"
+	[craft-ui-canvas]="${craft_libs_git};craft-libs-%commit%/crates/ui-canvas"
+	[craft-ui-contract]="${craft_libs_git};craft-libs-%commit%/crates/ui-contract"
+	[craft-ui-macros]="${craft_libs_git};craft-libs-%commit%/crates/ui-macros"
+	[craft-ui-panels]="${craft_libs_git};craft-libs-%commit%/crates/ui-panels"
+	[craft-ui-patterns]="${craft_libs_git};craft-libs-%commit%/crates/ui-patterns"
+	[craft-ui-shell]="${craft_libs_git};craft-libs-%commit%/crates/ui-shell"
+	[craft-ui-widgets]="${craft_libs_git};craft-libs-%commit%/crates/ui-widgets"
+	[craft-update]="${craft_libs_git};craft-libs-%commit%/crates/update"
+	[craft-vectordrawable]="${craft_libs_git};craft-libs-%commit%/crates/vectordrawable"
+	[craft-video]="${craft_libs_git};craft-libs-%commit%/crates/video"
+	[craft-web-api]="${craft_libs_git};craft-libs-%commit%/crates/web-api"
+	[craft-web-host]="${craft_libs_git};craft-libs-%commit%/crates/web-host"
+	[craft-win32]="${craft_libs_git};craft-libs-%commit%/crates/win32"
+	[craft-window]="${craft_libs_git};craft-libs-%commit%/crates/window"
+	[craft-xml]="${craft_libs_git};craft-libs-%commit%/crates/xml"
+	[craft-zip]="${craft_libs_git};craft-libs-%commit%/crates/zip"
+	[vectorcraft-geom]="${vectorcraft_git};vectorcraft-%commit%/crates/geom"
+	[vectorcraft-pathops]="${vectorcraft_git};vectorcraft-%commit%/crates/pathops"
+)
+
+inherit cargo desktop xdg
 
 DESCRIPTION="Native interface design and prototyping tool"
 HOMEPAGE="https://github.com/storytold/figcraft"
 SRC_URI="
 	https://github.com/storytold/${PN}/archive/refs/tags/v${PV}.tar.gz -> ${P}.tar.gz
 	${CARGO_CRATE_URIS}
-	https://github.com/storytold/craft-ai-integrations/archive/d94a3593adcff504eaaad9e5aee4c84fd2f07a72.tar.gz
-		-> craft-ai-integrations-d94a3593adcff504eaaad9e5aee4c84fd2f07a72.gh.tar.gz
-	https://github.com/storytold/craft-libs/archive/d45308b704a4c60e3538c38294b911ba6fa514f0.tar.gz
-		-> craft-libs-d45308b704a4c60e3538c38294b911ba6fa514f0.gh.tar.gz
 	https://github.com/storytold/egui/archive/6121fec2a54fbbb50246b27a59cfcb818e6921f9.tar.gz
 		-> egui-6121fec2a54fbbb50246b27a59cfcb818e6921f9.gh.tar.gz
-	https://github.com/storytold/vectorcraft/archive/6b3a6b8788ebcb420d69449199cbdf323888d27e.tar.gz
-		-> vectorcraft-6b3a6b8788ebcb420d69449199cbdf323888d27e.gh.tar.gz
 	https://github.com/storytold/winit/archive/0dfcec0eb62fda5904137a63a6dd0c3d83295f45.tar.gz
 		-> winit-0dfcec0eb62fda5904137a63a6dd0c3d83295f45.gh.tar.gz
 "
@@ -802,6 +871,37 @@ DEPEND="
 "
 
 PATCHES=( "${FILESDIR}/${P}-portage-updates.patch" )
+
+src_unpack() {
+	cargo_src_unpack
+
+	local egui_dir="${WORKDIR}/egui-6121fec2a54fbbb50246b27a59cfcb818e6921f9"
+
+	# Use the unpacked sources for the workspace's crates.io overrides.
+	cat >> "${ECARGO_HOME}/config.toml" <<-EOF || die
+		[patch.crates-io]
+		ecolor = { path = "${egui_dir}/crates/ecolor" }
+		eframe = { path = "${egui_dir}/crates/eframe" }
+		egui = { path = "${egui_dir}/crates/egui" }
+		egui-wgpu = { path = "${egui_dir}/crates/egui-wgpu" }
+		egui-winit = { path = "${egui_dir}/crates/egui-winit" }
+		egui_demo_lib = { path = "${egui_dir}/crates/egui_demo_lib" }
+		egui_extras = { path = "${egui_dir}/crates/egui_extras" }
+		egui_glow = { path = "${egui_dir}/crates/egui_glow" }
+		egui_inspection = { path = "${egui_dir}/crates/egui_inspection" }
+		egui_kittest = { path = "${egui_dir}/crates/egui_kittest" }
+		egui_system_font_provider = { path = "${egui_dir}/crates/egui_system_font_provider" }
+		emath = { path = "${egui_dir}/crates/emath" }
+		epaint = { path = "${egui_dir}/crates/epaint" }
+		epaint_default_fonts = { path = "${egui_dir}/crates/epaint_default_fonts" }
+		krilla = { path = "${WORKDIR}/craft-libs-d45308b704a4c60e3538c38294b911ba6fa514f0/vendor/krilla" }
+		winit = { path = "${WORKDIR}/winit-0dfcec0eb62fda5904137a63a6dd0c3d83295f45" }
+	EOF
+}
+
+src_configure() {
+	cargo_src_configure --offline -p "${PN}" -p "${PN}-cli"
+}
 
 src_install() {
 	local app_id="ai.storyteller.${PN}"

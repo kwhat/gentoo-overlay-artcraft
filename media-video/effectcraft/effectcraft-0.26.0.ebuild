@@ -798,7 +798,7 @@ CRATES="
 	zvariant_utils@4.2.0
 "
 
-inherit artcraft-cargo cargo desktop xdg
+inherit cargo desktop xdg
 
 DESCRIPTION="Native motion graphics and visual effects compositor"
 HOMEPAGE="https://github.com/storytold/effectcraft"
@@ -858,7 +858,20 @@ DEPEND="
 	x11-libs/libxkbcommon[X]
 "
 
-PATCHES=( "${FILESDIR}/${P}-portage-updates.patch" )
+src_prepare() {
+	eapply "${FILESDIR}/${P}-portage-updates.patch"
+
+	pushd "${WORKDIR}" >/dev/null || die
+	eapply "${FILESDIR}/${P}-cargo-dependencies.patch" \
+		"${FILESDIR}/${P}-cargo-workspaces.patch"
+	popd >/dev/null || die
+
+	eapply_user
+}
+
+src_configure() {
+	cargo_src_configure --offline -p "${PN}" -p "${PN}-cli"
+}
 
 src_install() {
 	local app_id="ai.storyteller.${PN}"
