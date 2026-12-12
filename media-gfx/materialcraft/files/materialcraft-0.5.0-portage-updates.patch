@@ -1,0 +1,371 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index b257e26..508300b 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -107,8 +107,6 @@ craft-quit = { git = "https://github.com/storytold/craft-libs", rev = "b8c299587
+ craft-menu = { git = "https://github.com/storytold/craft-libs", rev = "b8c299587211efa43d6dc7891924670b997d75ed" }
+ # Who draws the window frame, and an app-drawn strip as the title bar: storytold/craft-libs, MIT OR Apache-2.0
+ craft-window = { git = "https://github.com/storytold/craft-libs", rev = "b8c299587211efa43d6dc7891924670b997d75ed", features = ["ui"] }
+-# Release checks and self-updates for the desktop app: storytold/craft-libs, MIT OR Apache-2.0
+-craft-update = { git = "https://github.com/storytold/craft-libs", rev = "b8c299587211efa43d6dc7891924670b997d75ed", features = ["ui"] }
+ # The framework crates the shell stubs name (contract sh.A*): storytold/craft-libs
+ craft-behavior = { git = "https://github.com/storytold/craft-libs", rev = "b8c299587211efa43d6dc7891924670b997d75ed" }
+ craft-host = { git = "https://github.com/storytold/craft-libs", rev = "b8c299587211efa43d6dc7891924670b997d75ed" }
+diff --git a/apps/materialcraft/Cargo.toml b/apps/materialcraft/Cargo.toml
+index fbd1ad3..641ceaa 100644
+--- a/apps/materialcraft/Cargo.toml
++++ b/apps/materialcraft/Cargo.toml
+@@ -39,9 +39,7 @@ craft-automation = { workspace = true }
+ # lack (Arabic), so the language list can offer them.
+ craft-ui = { workspace = true, features = ["system_fonts"] }
+ 
+-# The Windows update helper is a copy of this program started with `--finish-update`.
+ [target.'cfg(windows)'.dependencies]
+-craft-update = { workspace = true }
+ # Safe Win32 wrappers for the Nightly taskbar identity (no `unsafe` in this crate).
+ winsafe = { version = "=0.0.29", default-features = false, features = ["user", "shell"] }
+ 
+diff --git a/apps/materialcraft/src/main.rs b/apps/materialcraft/src/main.rs
+index bfce1fb..3fc228a 100644
+--- a/apps/materialcraft/src/main.rs
++++ b/apps/materialcraft/src/main.rs
+@@ -116,11 +116,6 @@ fn icon() -> Option<egui::IconData> {
+     Some(egui::IconData { rgba: img.into_raw(), width: w, height: h })
+ }
+ 
+-/// A scripted run (`--control` or `MATERIALCRAFT_NO_PREFS`) gets no update prompt over the window it drives
+-fn checks_for_updates_at_start(control: Option<u16>, throwaway_prefs: bool) -> bool {
+-    control.is_none() && !throwaway_prefs
+-}
+-
+ fn initialize_nightly_process_identity() -> Result<(), process_identity::IdentityError> {
+     process_identity::initialize(build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1, os_window::id_for(os_window::LaunchIdentity::NightlyV1))
+ }
+@@ -262,11 +257,6 @@ fn main() {
+     let Some(arguments) = prepare_launch() else { return };
+     let nightly = launch_profile::current().is_nightly();
+ 
+-    // Windows: the update helper is a copy of this program started with `--finish-update`.
+-    #[cfg(windows)]
+-    if !nightly && let Some(result) = craft_update::self_update::finish(&materialcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>()) {
+-        std::process::exit(i32::from(result.is_err()));
+-    }
+     // The Launcher protocol's own tokens are consumed here, so parse what it left.
+     let args = match parse_args(&arguments) {
+         Ok(Some(a)) => a,
+@@ -303,10 +293,7 @@ fn main() {
+     let legacy_settings = persistence_path.clone().or_else(|| eframe::storage_dir(os_window::name_for(os_window::identity())).map(|dir| dir.join("app.ron")));
+     let start = materialcraft_ui_egui::StartOptions { frame: Some(window_frame), settings: settings_location(), legacy_settings };
+     let control = args.control;
+-    // Throwaway preferences are MATERIALCRAFT_NO_PREFS, not "a persistence path exists": a stable
+-    // run that only redirects MATERIALCRAFT_DATA_DIR keeps its storage and its update prompt.
+     let throwaway_prefs = std::env::var_os("MATERIALCRAFT_NO_PREFS").is_some();
+-    let startup_update_check = !nightly && checks_for_updates_at_start(control, throwaway_prefs);
+     // A Nightly profile is not the app the launcher's switch names, and a scripted run keeps no
+     // settings: neither takes agents.
+     let agents_dir = (!nightly && !throwaway_prefs).then(materialcraft_automation::agents::settings_dir);
+@@ -342,7 +329,6 @@ fn main() {
+             app.at_exit = Some(Box::new(move || {
+                 nightly_session::finish_once(&hook_session, hook_notice.load(std::sync::atomic::Ordering::Relaxed));
+             }));
+-            app.set_startup_update_check(startup_update_check);
+             if let Some((requests, listening)) = control.and_then(|port| control_server::start(port, cc.egui_ctx.clone())) {
+                 app.control = Some(craft_automation::ControlChannel::new(requests));
+                 app.control_listener = Some(listening);
+@@ -449,12 +435,6 @@ mod tests {
+         assert!(!launch_profile::parse_startup(nightly, args(&[])).unwrap().is_version_query());
+     }
+ 
+-    #[test]
+-    fn only_a_run_a_person_started_checks_for_updates_at_start() {
+-        assert!(checks_for_updates_at_start(None, false));
+-        assert!(!checks_for_updates_at_start(Some(9000), false));
+-        assert!(!checks_for_updates_at_start(None, true));
+-    }
+ 
+     #[test]
+     fn startup_without_a_file_has_one_empty_graph() {
+diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
+index 890abc0..21c32da 100644
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -50,7 +50,6 @@ egui = { workspace = true, features = ["default_fonts"] }
+ craft-atomic = { workspace = true }
+ craft-png = { workspace = true }
+ sha2 = { workspace = true }
+-craft-update = { workspace = true }
+ # The Host's file service uses these native panels, pumped on the UI thread each pass.
+ craft-dialogs = { workspace = true, features = ["ui"] }
+ # Agents in the open window: the agent link (control server, token, connection file), the launcher's
+diff --git a/crates/ui-egui/src/control.rs b/crates/ui-egui/src/control.rs
+index 4e319d0..ec826fe 100644
+--- a/crates/ui-egui/src/control.rs
++++ b/crates/ui-egui/src/control.rs
+@@ -1020,11 +1020,6 @@ mod tests {
+         let open = list["result"].as_array().unwrap().iter().find(|item| item["id"] == json!("file.open")).unwrap();
+         assert_eq!(open["enabled"], json!(true), "{list}");
+ 
+-        let mut behind_update = app();
+-        crate::updates_ui::open_prompt_for_test(&mut behind_update);
+-        let reply = handle(&mut behind_update, &ctx, "ui.menu.invoke", &json!({"id": "ui.export"}));
+-        assert_refused_behind(&reply, crate::shell::modality::Blocker::Update, &behind_update, &ctx);
+-        assert!(!behind_update.ui.windows.export);
+     }
+ 
+     /// A click target in production's forms names one widget: a label several widgets share is the first in reading
+diff --git a/crates/ui-egui/src/control_hooks.rs b/crates/ui-egui/src/control_hooks.rs
+index 24e3042..3bd5957 100644
+--- a/crates/ui-egui/src/control_hooks.rs
++++ b/crates/ui-egui/src/control_hooks.rs
+@@ -4,7 +4,6 @@
+ //!
+ //! Methods (params as JSON objects):
+ //! - `ui.toast {text, error?}`: post a toast as the app does.
+-//! - `ui.update.status {status, version?, message?}`: show an updater outcome without the network (desktop only).
+ //! - `ui.explorer.select {target}`: select an Explorer row (an `ExplorerTarget`; no `document` is the active one).
+ //! - `ui.explorer.menu {target, open?, pick?}`: open the row's context menu by a secondary click, then move to the
+ //!   submenu labelled `open` once it has drawn; or run the row-menu command `pick`.
+@@ -301,7 +300,6 @@ pub(crate) fn inspect(app: &mut MaterialCraftApp, ctx: &egui::Context, into: &mu
+ pub(crate) fn handle(app: &mut MaterialCraftApp, ctx: &egui::Context, method: &str, p: &Value) -> Option<Reply> {
+     let answer = match method {
+         "ui.toast" => toast(app, p),
+-        "ui.update.status" => update_status(app, p),
+         "ui.explorer.select" => explorer_select(app, p),
+         "ui.explorer.menu" => explorer_menu(app, ctx, p),
+         "ui.explorer.rename" => explorer_rename(app, ctx, p),
+@@ -337,19 +335,6 @@ fn toast(app: &mut MaterialCraftApp, p: &Value) -> Answer {
+     Ok(Some(Value::Null))
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-fn update_status(app: &mut MaterialCraftApp, p: &Value) -> Answer {
+-    let status = p.get("status").and_then(Value::as_str).ok_or("`status` is required")?;
+-    let text = |key: &str| p.get(key).and_then(Value::as_str);
+-    crate::updates_ui::scripted_status(app, status, text("version"), text("message"))?;
+-    Ok(Some(Value::Null))
+-}
+-
+-#[cfg(target_arch = "wasm32")]
+-fn update_status(_: &mut MaterialCraftApp, _: &Value) -> Answer {
+-    Err("the browser build has no updater".into())
+-}
+-
+ fn explorer_select(app: &mut MaterialCraftApp, p: &Value) -> Answer {
+     let target = explorer_target(app, p)?;
+     if !crate::explorer::exists(app, &target) {
+@@ -623,8 +608,6 @@ mod tests {
+         let mut h = harness();
+         let graph = |index: usize| json!({"target": {"kind": "graph", "index": index}});
+         refused(&call(&mut h, "ui.toast", json!({})), "`text`");
+-        refused(&call(&mut h, "ui.update.status", json!({})), "`status`");
+-        refused(&call(&mut h, "ui.update.status", json!({"status": "exploded"})), "unknown update status");
+         refused(&call(&mut h, "ui.explorer.select", json!({"target": 5})), "Explorer target");
+         refused(&call(&mut h, "ui.explorer.select", graph(99)), NO_ITEM);
+         refused(&call(&mut h, "ui.explorer.menu", graph(99)), NO_ITEM);
+@@ -663,7 +646,6 @@ mod tests {
+     fn hooks_set_state_and_inspect_reports_it() {
+         let mut h = harness();
+         assert_eq!(call(&mut h, "ui.toast", json!({"text": "Hello", "error": true}))["ok"], json!(true));
+-        assert_eq!(call(&mut h, "ui.update.status", json!({"status": "failed", "message": "offline"}))["ok"], json!(true));
+         assert_eq!(call(&mut h, "ui.explorer.select", json!({"target": {"kind": "graph", "index": 0}}))["ok"], json!(true));
+         assert_eq!(call(&mut h, "ui.library.select", json!({"entry": "node:blur"}))["ok"], json!(true));
+         assert_eq!(h.state().ui.library_selected.as_deref(), Some("node:blur"));
+diff --git a/crates/ui-egui/src/explorer/actions.rs b/crates/ui-egui/src/explorer/actions.rs
+index ec617dd..63dfe73 100644
+--- a/crates/ui-egui/src/explorer/actions.rs
++++ b/crates/ui-egui/src/explorer/actions.rs
+@@ -113,7 +113,7 @@ fn package_path(app: &MaterialCraftApp) -> Option<String> {
+ #[cfg(not(target_arch = "wasm32"))]
+ fn show_in_folder(app: &mut MaterialCraftApp) {
+     let Some(path) = package_path(app) else { return };
+-    if let Err(error) = craft_update::process::reveal(std::path::Path::new(&path)) {
++    if let Err(error) = craft_platform::open::reveal(std::path::Path::new(&path)) {
+         app.toast(format!("{}: {error}", crate::i18n::tr("Could not show the package file")), true);
+     }
+ }
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 9242dae..4b16a2d 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -66,21 +66,10 @@ mod plugin_manager;
+ #[path = "preference/mod.rs"]
+ pub mod preferences;
+ mod template_card;
+-#[cfg(not(target_arch = "wasm32"))]
+-pub mod updates_ui;
+ mod user_directory;
+ mod value_editor;
+ mod view_lettering; // P3(views-w9): vw.A2
+ 
+-/// This app as the updater knows it: its release repository, and the icon and accent color the
+-/// update prompt shows
+-#[cfg(not(target_arch = "wasm32"))]
+-pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.materialcraft.png")),
+-    accent: Some([0x17, 0x8a, 0x9c]),
+-    ..craft_update::app::App::new("materialcraft", "MaterialCraft", "Procedural material design", "storytold/materialcraft")
+-};
+-
+ pub use material_craft_app::MaterialCraftApp;
+ pub use material_craft_app::StartOptions;
+ pub use materialcraft_engine::eval::now_ms;
+diff --git a/crates/ui-egui/src/material_craft_app.rs b/crates/ui-egui/src/material_craft_app.rs
+index 520761e..780184c 100644
+--- a/crates/ui-egui/src/material_craft_app.rs
++++ b/crates/ui-egui/src/material_craft_app.rs
+@@ -130,9 +130,6 @@ pub struct MaterialCraftApp {
+     pub(crate) pending_load: Option<(String, Vec<u8>)>,
+     pub(crate) quit_confirmed: bool,
+     last_time: f64,
+-    /// Release checks and the update prompt (desktop only)
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub(crate) updates_rt: crate::updates_ui::Runtime,
+     /// The material export jobs, queued through the host (desktop only)
+     #[cfg(not(target_arch = "wasm32"))]
+     pub(crate) material_export: crate::export::PublishJobs,
+@@ -322,8 +319,6 @@ impl MaterialCraftApp {
+             quit_confirmed: false,
+             last_time: 0.0,
+             #[cfg(not(target_arch = "wasm32"))]
+-            updates_rt: crate::updates_ui::Runtime::default(),
+-            #[cfg(not(target_arch = "wasm32"))]
+             material_export: crate::export::PublishJobs::new(Arc::new(craft_host::InlineJobs), craft_host::Wake::new(|| {})),
+             size_links: Default::default(),
+             preset_name: String::new(),
+@@ -688,7 +683,6 @@ impl MaterialCraftApp {
+             if let Some(due) = self.autosave.deadline(now) {
+                 ctx.request_repaint_after(due.saturating_duration_since(now));
+             }
+-            crate::updates_ui::tick(self, ctx);
+         }
+         self.thumbs.configure_cache(ctx, self.ui.prefs.library_cache, self.session.library_cache_clear_epoch);
+         let busy = self.cooker.busy() || self.session.dirty;
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index b00ce0f..e97af09 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -211,7 +211,6 @@ pub const CATALOG: &[Row] = &[
+     it("Help", "What's new...", "ui.help.news", None),
+     sep("Help"),
+     #[cfg(not(target_arch = "wasm32"))]
+-    it("Help", "Check for updates...", "ui.help.checkForUpdates", None),
+     it("Help", "About MaterialCraft...", "ui.about", None),
+ ];
+ 
+@@ -316,8 +315,6 @@ pub(crate) fn dispatch(app: &mut MaterialCraftApp, ctx: &egui::Context, id: &str
+         "ui.help.shortcuts" => app.ui.windows.shortcuts = true,
+         "ui.about" => app.ui.windows.about = true,
+         #[cfg(not(target_arch = "wasm32"))]
+-        "ui.help.checkForUpdates" => crate::updates_ui::check(app),
+-        #[cfg(not(target_arch = "wasm32"))]
+         "ui.openRecent" => {
+             if let Some(path) = params.get("path").and_then(Value::as_str) {
+                 crate::windows::open_path(app, path);
+diff --git a/crates/ui-egui/src/preview_disk_cache.rs b/crates/ui-egui/src/preview_disk_cache.rs
+index e9cabe4..e6fdc70 100644
+--- a/crates/ui-egui/src/preview_disk_cache.rs
++++ b/crates/ui-egui/src/preview_disk_cache.rs
+@@ -35,8 +35,11 @@ impl PreviewDiskCache {
+             None if cfg!(test) || std::env::var_os("MATERIALCRAFT_NO_PREFS").is_some() => return None,
+             // A Nightly profile owns its previews, never the stable per-user cache.
+             None if crate::data_root::root().is_some() => crate::data_root::sub("cache")?,
+-            // The shared resolver honors redirected Windows profiles and absolute XDG paths
+-            None => craft_update::Paths::per_user("materialcraft").ok()?.cache,
++            None => std::env::var_os("XDG_CACHE_HOME")
++                .map(PathBuf::from)
++                .filter(|path| path.is_absolute())
++                .or_else(|| std::env::home_dir().map(|home| home.join(".cache")))?
++                .join("materialcraft"),
+         };
+         Self::open(root.join("previews"), settings)
+     }
+diff --git a/crates/ui-egui/src/shell/modality.rs b/crates/ui-egui/src/shell/modality.rs
+index 9fd6165..e421d7e 100644
+--- a/crates/ui-egui/src/shell/modality.rs
++++ b/crates/ui-egui/src/shell/modality.rs
+@@ -21,9 +21,6 @@ pub(crate) enum Blocker {
+     /// A native file dialog on screen or queued
+     #[cfg(not(target_arch = "wasm32"))]
+     FileDialog,
+-    /// The update prompt or the result window of a check
+-    #[cfg(not(target_arch = "wasm32"))]
+-    Update,
+     /// One of the app's own dialogs, or a modal on the window's dialog host
+     Dialog,
+ }
+@@ -35,8 +32,6 @@ impl Blocker {
+             Blocker::UnsavedPrompt => "the unsaved-changes prompt",
+             #[cfg(not(target_arch = "wasm32"))]
+             Blocker::FileDialog => "a file dialog",
+-            #[cfg(not(target_arch = "wasm32"))]
+-            Blocker::Update => "an update window",
+             Blocker::Dialog => "a dialog",
+         }
+     }
+@@ -92,11 +87,6 @@ fn open_blocker(app: &MaterialCraftApp) -> Option<Blocker> {
+         return Some(Blocker::UnsavedPrompt);
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
+-    if crate::updates_ui::prompt_open(app) {
+-        return Some(Blocker::Update);
+-    }
+-
+     #[cfg(any(test, target_arch = "wasm32"))]
+     if windows.package_save.is_some() {
+         return Some(Blocker::Dialog);
+diff --git a/crates/ui-egui/src/shell/modality.test.rs b/crates/ui-egui/src/shell/modality.test.rs
+index d6c14d6..239a875 100644
+--- a/crates/ui-egui/src/shell/modality.test.rs
++++ b/crates/ui-egui/src/shell/modality.test.rs
+@@ -54,7 +54,7 @@ fn home_and_the_shortcuts_list_leave_input_free() {
+ #[test]
+ fn every_blocking_source_blocks() {
+     type Open = fn(&mut MaterialCraftApp);
+-    let cases: [(&str, Open, Blocker); 10] = [
++    let cases: [(&str, Open, Blocker); 9] = [
+         ("expose parameter", expose_parameter, Blocker::Dialog),
+         ("new graph", |app| app.ui.windows.new_graph = true, Blocker::Dialog),
+         ("export", |app| app.ui.windows.export = true, Blocker::Dialog),
+@@ -64,7 +64,6 @@ fn every_blocking_source_blocks() {
+         ("the shortcuts list", |app| app.ui.windows.shortcuts = true, Blocker::Dialog),
+         ("unsaved prompt", prompt, Blocker::UnsavedPrompt),
+         ("queued file dialog", file_dialog, Blocker::FileDialog),
+-        ("update prompt", |app| crate::updates_ui::open_prompt_for_test(app), Blocker::Update),
+     ];
+ 
+     let mut wrong: Vec<_> = cases
+@@ -91,7 +90,6 @@ fn a_blocker_lets_only_its_own_commands_through() {
+     for id in ["edit.delete", "file.open", "file.save"] {
+         assert!(!Modality::Blocked(Blocker::UnsavedPrompt).allows(id), "{id}");
+         assert!(!Modality::Blocked(Blocker::Dialog).allows(id), "{id}");
+-        assert!(!Modality::Blocked(Blocker::Update).allows(id), "{id}");
+     }
+ 
+     let file_dialog = Modality::Blocked(Blocker::FileDialog);
+@@ -115,12 +113,6 @@ fn a_file_dialog_frees_its_commands_only_when_nothing_else_blocks() {
+     assert_eq!(capture(&preferences), Modality::Blocked(Blocker::Dialog));
+     assert!(!capture(&preferences).allows("file.open"));
+ 
+-    let mut update = app();
+-    file_dialog(&mut update);
+-    crate::updates_ui::open_prompt_for_test(&mut update);
+-    assert_eq!(capture(&update), Modality::Blocked(Blocker::Update));
+-    assert!(!capture(&update).allows("file.open"));
+-
+     let mut modal = app();
+     file_dialog(&mut modal);
+     let ctx = egui::Context::default();
+diff --git a/crates/ui-egui/src/windows.rs b/crates/ui-egui/src/windows.rs
+index 1099517..45a47d3 100644
+--- a/crates/ui-egui/src/windows.rs
++++ b/crates/ui-egui/src/windows.rs
+@@ -49,8 +49,6 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
+     crate::properties::ExposeParameterDialog::show(app, ui);
+     #[cfg(target_arch = "wasm32")]
+     crate::web_files::save_dialog(app, ui);
+-    #[cfg(not(target_arch = "wasm32"))]
+-    crate::updates_ui::show(app, ui);
+ }
+ 
+ /// Help ▸ About: the version, with the build's commit on a Nightly, the app's links, and on a Nightly a way to report

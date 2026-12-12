@@ -1,17 +1,17 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index dae2938..7e3ed67 100644
+index 97757c6..5f6b160 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -78,8 +78,6 @@ craft-develop-model = { git = "https://github.com/storytold/craft-libs", rev = "
+@@ -82,8 +82,6 @@ craft-develop-model = { git = "https://github.com/storytold/craft-libs", rev = "
  # catalogs that `crates/ui-egui/build.rs` embeds from `CRAFT_I18N_DIR` (storytold/craft-i18n, at
  # the commit in `craft-i18n.rev`). Already in the tree through craft.
- craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "fa00c191092c35b8ce355801a48cdc611d02e817" }
+ craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "5645472602bd6021c93542c3706c83d58ee1795d" }
 -# craft-update: app-specific pretend versions apply to startup and manual checks.
--craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "fa00c191092c35b8ce355801a48cdc611d02e817", features = ["ui"] }
+-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "5645472602bd6021c93542c3706c83d58ee1795d", features = ["ui"] }
  # Self-contained nightly profile isolation, launch protocol, and security fence.
- craft-nightly = { git = "https://github.com/storytold/craft-libs", rev = "fa00c191092c35b8ce355801a48cdc611d02e817" }
+ craft-nightly = { git = "https://github.com/storytold/craft-libs", rev = "5645472602bd6021c93542c3706c83d58ee1795d" }
  thiserror = "2"
-@@ -257,8 +255,6 @@ opt-level = 0
+@@ -261,8 +259,6 @@ opt-level = 0
  opt-level = 0
  [profile.test.package.craft-theme-store]
  opt-level = 0
@@ -21,10 +21,10 @@ index dae2938..7e3ed67 100644
  opt-level = 0
  [profile.test.package.craft-dialogs]
 diff --git a/apps/photocraft/Cargo.toml b/apps/photocraft/Cargo.toml
-index 88d9cc8..e0665d0 100644
+index 888d9fe..b4cf976 100644
 --- a/apps/photocraft/Cargo.toml
 +++ b/apps/photocraft/Cargo.toml
-@@ -46,7 +46,6 @@ thiserror = { workspace = true }
+@@ -47,7 +47,6 @@ thiserror = { workspace = true }
  [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
  tempfile = "=3.27.0"
  craft-xml = { workspace = true }
@@ -33,10 +33,10 @@ index 88d9cc8..e0665d0 100644
  arboard = { version = "3.7", features = ["wayland-data-control"] }
  open = "5"
 diff --git a/apps/photocraft/src/main.rs b/apps/photocraft/src/main.rs
-index 4e58f09..a0fb13b 100644
+index fd95a32..8840e41 100644
 --- a/apps/photocraft/src/main.rs
 +++ b/apps/photocraft/src/main.rs
-@@ -507,16 +507,6 @@ fn main() -> eframe::Result {
+@@ -508,16 +508,6 @@ fn main() -> eframe::Result {
      // Then, so the panic hook and every start-up warning are recorded (`logging`).
      let logger = logging::install();
      crash_guard::install_hook();
@@ -54,10 +54,10 @@ index 4e58f09..a0fb13b 100644
      // The system font scan can take seconds (minutes on some Macs): run it off the UI thread.
      photocraft_ui_egui::type_tool::warm_fonts();
 diff --git a/crates/automation/src/server.rs b/crates/automation/src/server.rs
-index 0cab177..8df5b1b 100644
+index 993b12b..6439873 100644
 --- a/crates/automation/src/server.rs
 +++ b/crates/automation/src/server.rs
-@@ -421,8 +421,7 @@ pub struct UiSetParams {
+@@ -426,8 +426,7 @@ pub struct UiSetParams {
      /// "advancedBlending", or "notVisible" … "noAdvancedBlending"), color (a layer colour label,
      /// or "none") and smart (a list of "linked", "missing" and "embedded") for the Layers panel
      /// filter). strokeTrace (true, false, "stderr" or "off": the stroke latency trace at runtime; a
@@ -68,7 +68,7 @@ index 0cab177..8df5b1b 100644
      /// ("composite", "red", "green", "blue", "cyan", "magenta", "yellow", "black", "a", "b",
      /// "luminosity" or "colors"), showChannelsInColor, showStatistics and source ("entireImage",
 diff --git a/crates/engine-core/src/prefs.rs b/crates/engine-core/src/prefs.rs
-index ec47688..8df048f 100644
+index 0f9edbb..44b87e5 100644
 --- a/crates/engine-core/src/prefs.rs
 +++ b/crates/engine-core/src/prefs.rs
 @@ -319,8 +319,6 @@ pub struct General {
@@ -101,15 +101,15 @@ index 1ebc43d..b52128d 100644
      ("help.about", "About PhotoCraft", &["Help"], None),
  ];
 diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
-index 14a0066..8d32f5f 100644
+index d15d2ca..8c5ca7c 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
-@@ -61,7 +61,7 @@ web-time = { workspace = true }
- [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+@@ -62,7 +62,7 @@ web-time = { workspace = true }
  # `FilePanels::pump_with`: rfd's folder picker and file paths exist on native only. Agents in the
  # open window (`craft::automation::agents`: the link, the launcher's switch, the Agents page) too.
--craft = { workspace = true, features = ["dialogs", "update", "automation-agents"] }
-+craft = { workspace = true, features = ["dialogs", "automation-agents"] }
+ # RAW Develop's Done moves raws marked for deletion to the system's trash (`platform-trash`).
+-craft = { workspace = true, features = ["dialogs", "update", "automation-agents", "platform-trash"] }
++craft = { workspace = true, features = ["dialogs", "automation-agents", "platform-trash"] }
  rayon = { workspace = true }
  # Safe native UI-language APIs (Windows/macOS); no subprocess or web dependency.
  sys-locale = "=0.3.2"
@@ -136,7 +136,7 @@ index 1fed32d..94cd761 100644
              // `--safe-gpu`: the CPU canvas, as the desktop app's `--safe-gpu` launch.
              if safe_gpu {
 diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
-index 012da3e..27cfc60 100644
+index 29e3757..f13de09 100644
 --- a/crates/ui-egui/src/app.rs
 +++ b/crates/ui-egui/src/app.rs
 @@ -3,7 +3,7 @@ use super::{
@@ -148,16 +148,16 @@ index 012da3e..27cfc60 100644
  };
  
  mod clipboard;
-@@ -226,7 +226,6 @@ impl PhotocraftApp {
+@@ -234,7 +234,6 @@ impl PhotocraftApp {
              render_path: Default::default(),
              slow_frames: Default::default(),
              prefs_rt: Default::default(),
 -            updates_rt: Default::default(),
              discard: None,
+             close_request_active: None,
              parked_save: None,
-             save_dirs: HashMap::new(),
 diff --git a/crates/ui-egui/src/app/frame.rs b/crates/ui-egui/src/app/frame.rs
-index edf219d..65aa500 100644
+index 6cb562b..85cc1eb 100644
 --- a/crates/ui-egui/src/app/frame.rs
 +++ b/crates/ui-egui/src/app/frame.rs
 @@ -1,6 +1,6 @@
@@ -168,17 +168,17 @@ index edf219d..65aa500 100644
  };
  use craft::ui::contract::Bind;
  use craft::ui::runtime::env::WindowKey;
-@@ -96,7 +96,6 @@ impl PhotocraftApp {
+@@ -100,7 +100,6 @@ impl PhotocraftApp {
          type_tool::end_if_left(self);
          transform_tool::end_if_left(self);
-         prefs_ui::tick(self, ctx, std::time::Instant::now());
+         prefs_ui::tick(self, ctx, web_time::Instant::now());
 -        updates_ui::tick(self);
          #[cfg(not(target_arch = "wasm32"))]
          crate::text::installed_fonts::tick(self, ctx);
          monitor_status::poll_frame(self, ctx, frame);
-@@ -268,10 +267,9 @@ impl PhotocraftApp {
-         if home || !crate::panel_docking::is_front(self, "properties") {
-             self.properties_hidden = self.properties_hidden.saturating_add(2);
+@@ -286,10 +285,9 @@ impl PhotocraftApp {
+         if home || !crate::blend_preview::layers_shown(self) {
+             crate::blend_preview::clear(self);
          }
 -        // Over the window: the background job and update dialogs before the host runs, then every
 +        // Over the window: the background job dialog before the host runs, then every
@@ -189,10 +189,10 @@ index edf219d..65aa500 100644
          prefs_ui::show_shortcuts(self, ui);
          crate::dialogs::run(self, ui);
 diff --git a/crates/ui-egui/src/control/dispatch.rs b/crates/ui-egui/src/control/dispatch.rs
-index cb91ed3..fdf13cf 100644
+index 05f420d..a5aa8a3 100644
 --- a/crates/ui-egui/src/control/dispatch.rs
 +++ b/crates/ui-egui/src/control/dispatch.rs
-@@ -822,7 +822,6 @@ struct PanelSet {
+@@ -859,7 +859,6 @@ struct PanelSet {
      /// The group words of `panels` (`layers`, `history`, ...), for `legacy_actions`.
      panels_legacy: Option<Value>,
      mask_target: Option<bool>,
@@ -200,7 +200,7 @@ index cb91ed3..fdf13cf 100644
      vector_mask_target: Option<bool>,
      filter_mask_target: Option<bool>,
      selection_mode: Option<u64>,
-@@ -899,7 +898,6 @@ impl PanelSet {
+@@ -940,7 +939,6 @@ impl PanelSet {
              panels: merged_object(&app.ui.panels, panels_patch.as_ref(), "panels")?,
              panels_legacy,
              mask_target: bool_field(p, "maskTarget")?,
@@ -208,7 +208,7 @@ index cb91ed3..fdf13cf 100644
              vector_mask_target: bool_field(p, "vectorMaskTarget")?,
              filter_mask_target: filter_mask_target_param(app, p)?,
              selection_mode: uint_field(p, "selectionMode")?,
-@@ -941,9 +939,6 @@ impl PanelSet {
+@@ -982,9 +980,6 @@ impl PanelSet {
              }
              app.sync_mask_targets();
          }
@@ -219,10 +219,10 @@ index cb91ed3..fdf13cf 100644
              app.end_filter_mask_view();
              app.ui.filter_mask_target = None;
 diff --git a/crates/ui-egui/src/control/inspect.rs b/crates/ui-egui/src/control/inspect.rs
-index a33b1bf..1cb0c8e 100644
+index b5cf516..4a119a2 100644
 --- a/crates/ui-egui/src/control/inspect.rs
 +++ b/crates/ui-egui/src/control/inspect.rs
-@@ -202,12 +202,6 @@ pub fn inspect(app: &PhotocraftApp, ctx: &egui::Context) -> Value {
+@@ -215,12 +215,6 @@ pub fn inspect(app: &PhotocraftApp, ctx: &egui::Context) -> Value {
          "status": app.ui.status,
          "statusError": app.ui.status_error,
          "notices": notices(app, ctx),
@@ -236,21 +236,21 @@ index a33b1bf..1cb0c8e 100644
          "frame": app.frame,
          "session": photocraft_engine::inspect::session(&app.session),
 diff --git a/crates/ui-egui/src/control/params.rs b/crates/ui-egui/src/control/params.rs
-index eab3d0e..c4d4ac6 100644
+index 2514198..af675ef 100644
 --- a/crates/ui-egui/src/control/params.rs
 +++ b/crates/ui-egui/src/control/params.rs
 @@ -6,8 +6,7 @@ use super::{Reply, Value, json};
  /// field's value is validated before the first one is applied, so a typo, an unknown field, a
  /// bad value or a bad nested key can't reply with success while nothing — or only half of it —
  /// changed (#412).
--pub const UI_SET_FIELDS: [&str; 58] = [
+-pub const UI_SET_FIELDS: [&str; 61] = [
 -    "updatesOpen",
-+pub const UI_SET_FIELDS: [&str; 57] = [
++pub const UI_SET_FIELDS: [&str; 60] = [
      "tool",
      "strokeTrace",
      "panels",
 diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
-index 3729f91..bf02849 100644
+index fdf98ca..f19eb9f 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
 @@ -9,15 +9,6 @@
@@ -277,19 +277,19 @@ index 3729f91..bf02849 100644
  #[cfg(not(target_arch = "wasm32"))]
  pub mod warm;
  
-@@ -730,7 +720,6 @@ pub struct PhotocraftApp {
+@@ -754,7 +744,6 @@ pub struct PhotocraftApp {
      pub slow_frames: frame_stages::SlowFrames,
      /// Preferences, autosave and snapping runtime state (see `prefs_ui`, `snap_ui`).
      pub(crate) prefs_rt: prefs_ui::Runtime,
 -    pub(crate) updates_rt: updates_ui::Runtime,
      /// Close, Revert or Exit parked behind the unsaved-changes prompt (see `discard_ui`).
      pub(crate) discard: Option<discard_ui::Prompt>,
-     /// A save parked behind a format's options prompt (TIFF, Targa, JPEG, DDS), run when the
+     /// Original active document while an answered close resumes; outer None means no override.
 diff --git a/crates/ui-egui/src/menus/invoke.rs b/crates/ui-egui/src/menus/invoke.rs
-index ecf1cb0..5de5ef9 100644
+index b2cb9e5..76a787a 100644
 --- a/crates/ui-egui/src/menus/invoke.rs
 +++ b/crates/ui-egui/src/menus/invoke.rs
-@@ -182,9 +182,6 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
+@@ -202,9 +202,6 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
      if id == crate::panels::QUICK_MASK {
          return Some(crate::panels::run_quick_mask(app, params.clone()));
      }
@@ -318,6 +318,22 @@ index 76c09ba..a6a2ac6 100644
      if let Some(at) = rows.iter().position(|i| i.command.id == "help.systemInfo" || i.command.id == "help.about") {
          rows.insert(at, Row::separator(&["Help"]));
      }
+diff --git a/crates/ui-egui/src/panels/layers_group_arrow_menu_tests.rs b/crates/ui-egui/src/panels/layers_group_arrow_menu_tests.rs
+index 55fadb2..2d94774 100644
+--- a/crates/ui-egui/src/panels/layers_group_arrow_menu_tests.rs
++++ b/crates/ui-egui/src/panels/layers_group_arrow_menu_tests.rs
+@@ -151,10 +151,7 @@ fn the_arrow_entries_open_and_close_groups_without_history() {
+ }
+ 
+ fn harness() -> H {
+-    let mut s = session();
+-    // No update check: its prompt is modal and would take the clicks.
+-    s.execute("prefs.set", json!({"path": "general.automaticallyCheckUpdates", "value": false})).unwrap();
+-    crate::layers_panel_nodes::harness(s)
++    crate::layers_panel_nodes::harness(session())
+ }
+ 
+ /// In the panel: a right-click on Group A's arrow selects Group A and opens the arrow menu; its Close All Other Groups
 diff --git a/crates/ui-egui/src/prefs/prefs_ui/fields.rs b/crates/ui-egui/src/prefs/prefs_ui/fields.rs
 index 722ba69..d57756f 100644
 --- a/crates/ui-egui/src/prefs/prefs_ui/fields.rs
@@ -330,11 +346,24 @@ index 722ba69..d57756f 100644
          // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
          "columnWidth" => "Column width",
          // These controls appear only for WebP, so they reuse the translated labels.
+diff --git a/crates/ui-egui/src/prefs/reset_warning_dialogs_tests.rs b/crates/ui-egui/src/prefs/reset_warning_dialogs_tests.rs
+index 8ebe3df..ae67f83 100644
+--- a/crates/ui-egui/src/prefs/reset_warning_dialogs_tests.rs
++++ b/crates/ui-egui/src/prefs/reset_warning_dialogs_tests.rs
+@@ -58,8 +58,6 @@ fn confirmation_resets_only_known_warnings_and_persists_even_if_preferences_is_c
+     seed(h.state_mut());
+     crate::prefs_ui::save_preferences(h.state_mut())?;
+     let button = h.get_by_role_and_label(Role::Button, LABEL);
+-    let last_option = h.get_by_role_and_label(Role::CheckBox, "Automatically Check for Updates");
+-    assert!(button.rect().top() > last_option.rect().top());
+     assert!(!button.accesskit_node().is_disabled());
+     button.click();
+     h.run_steps(4);
 diff --git a/crates/ui-egui/src/state.rs b/crates/ui-egui/src/state.rs
-index 94214ae..8b1f809 100644
+index 0660c71..7227534 100644
 --- a/crates/ui-egui/src/state.rs
 +++ b/crates/ui-egui/src/state.rs
-@@ -511,9 +511,6 @@ pub struct UiState {
+@@ -535,9 +535,6 @@ pub struct UiState {
      /// not yet in the window's toast queue, newest last.
      #[serde(default)]
      pub notices: Vec<crate::notices::Notice>,
@@ -344,7 +373,7 @@ index 94214ae..8b1f809 100644
      /// Pending GPU fallback warning, visible to automation.
      #[serde(default)]
      pub gpu_fallback_notice: Option<String>,
-@@ -629,7 +626,6 @@ impl Default for UiState {
+@@ -685,7 +682,6 @@ impl Default for UiState {
              status: String::new(),
              status_error: false,
              notices: Vec::new(),
@@ -353,7 +382,7 @@ index 94214ae..8b1f809 100644
              slow_refresh_noticed: Vec::new(),
              chrome: Default::default(),
 diff --git a/crates/ui-egui/src/tools/brush_ring_backdrop_tests.rs b/crates/ui-egui/src/tools/brush_ring_backdrop_tests.rs
-index 9c3d70c..201b347 100644
+index 3b1335d..9dabf02 100644
 --- a/crates/ui-egui/src/tools/brush_ring_backdrop_tests.rs
 +++ b/crates/ui-egui/src/tools/brush_ring_backdrop_tests.rs
 @@ -20,9 +20,6 @@ fn harness(new: Value, size: f32) -> H {

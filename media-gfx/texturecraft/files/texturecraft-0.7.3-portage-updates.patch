@@ -1,21 +1,22 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index fa598d0..df56170 100644
+index 969e302..d70b6f3 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -79,8 +79,6 @@ craft-mesh = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a
- craft-mcmat = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
+@@ -79,8 +79,7 @@ craft-mesh = { git = "https://github.com/storytold/craft-libs", rev = "31eba2aca
+ craft-mcmat = { git = "https://github.com/storytold/craft-libs", rev = "31eba2aca48c77f0cfbba05ad3acabdca0286f42" }
  # Who draws the window frame, and the app-drawn strip as the title bar (crates/ui-egui/src/titlebar.rs).
- craft-window = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", features = ["ui"] }
+ craft-window = { git = "https://github.com/storytold/craft-libs", rev = "31eba2aca48c77f0cfbba05ad3acabdca0286f42", features = ["ui"] }
 -# Release checks, the update prompt and the update helper (crates/ui-egui/src/updates_ui.rs).
--craft-update = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", features = ["ui"] }
+-craft-update = { git = "https://github.com/storytold/craft-libs", rev = "31eba2aca48c77f0cfbba05ad3acabdca0286f42", features = ["ui"] }
++craft-update = { git = "https://github.com/storytold/craft-libs", rev = "31eba2aca48c77f0cfbba05ad3acabdca0286f42" }
  # File dialogs that never block the frame (crates/ui-egui/src/file_dialogs.rs).
- craft-dialogs = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
+ craft-dialogs = { git = "https://github.com/storytold/craft-libs", rev = "31eba2aca48c77f0cfbba05ad3acabdca0286f42" }
  # Shortcut chords, lookup and dispatch (crates/ui-egui/src/keymap.rs).
 diff --git a/apps/texturecraft/Cargo.toml b/apps/texturecraft/Cargo.toml
-index 95ec768..f8670c9 100644
+index 0f7d8f2..98dce39 100644
 --- a/apps/texturecraft/Cargo.toml
 +++ b/apps/texturecraft/Cargo.toml
-@@ -39,7 +39,6 @@ winit = { version = "0.30", default-features = false }
+@@ -41,7 +41,6 @@ winit = { version = "0.30", default-features = false }
  # `shell` carries SetCurrentProcessExplicitAppUserModelID, the Nightly taskbar identity (src/process_identity.rs).
  winsafe = { version = "0.0.29", default-features = false, features = ["user", "shell"] }
  # The update helper is a copy of this program (`main`).
@@ -24,11 +25,11 @@ index 95ec768..f8670c9 100644
  # X11 setup probing and event loop selection for Wayland pen support
  [target.'cfg(target_os = "linux")'.dependencies]
 diff --git a/apps/texturecraft/src/main.rs b/apps/texturecraft/src/main.rs
-index f73aa4a..360a9eb 100644
+index 49b12fa..cb144f5 100644
 --- a/apps/texturecraft/src/main.rs
 +++ b/apps/texturecraft/src/main.rs
-@@ -298,11 +298,6 @@ fn agents(ctx: &egui::Context, dir: Option<std::path::PathBuf>, control: Option<
-     }
+@@ -354,11 +354,6 @@ fn launch_options(profile: &Profile, restart_options: Vec<OsString>) -> Vec<OsSt
+     options
  }
  
 -/// A script driving the app gets no network check and no update prompt over its window.
@@ -39,7 +40,7 @@ index f73aa4a..360a9eb 100644
  /// The AppUserModelID a Nightly window is grouped under, set before any native window exists.
  fn initialize_nightly_process_identity() -> Result<(), process_identity::IdentityError> {
      process_identity::initialize(build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1, os_window::id_for(LaunchIdentity::NightlyV1))
-@@ -384,14 +379,6 @@ fn launch_arguments(arguments: Vec<OsString>) -> Result<Vec<String>, String> {
+@@ -440,14 +435,6 @@ fn launch_arguments(arguments: Vec<OsString>) -> Result<Vec<String>, String> {
  }
  
  fn main() {
@@ -54,20 +55,26 @@ index f73aa4a..360a9eb 100644
      // Dispatch the Windows pointer keeper before launch validation because it has no profile tokens
      #[cfg(windows)]
      if std::env::args_os().nth(1).is_some_and(|arg| arg == texturecraft_ui_egui::screen_pick::KEEPER_ARG) {
-@@ -539,7 +526,6 @@ fn main() {
+@@ -603,7 +590,6 @@ fn main() {
+             TextureCraftApp::configure_shader_cache(build_flavor::BUILT_VERSION);
              let mut app = TextureCraftApp::new(cc, session);
-             app.open_shader_cache(build_flavor::BUILT_VERSION);
              app.title_bar = title_bar;
 -            app.set_startup_update_check(checks_for_updates_at_start(control));
              if let Some(port) = control {
                  app.control = Some(control_server::start(port, cc.egui_ctx.clone(), confined));
              }
 diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
-index d87f2df..37bb0fe 100644
+index a194dde..91847f2 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
-@@ -35,8 +35,6 @@ craft-image-codecs = { workspace = true }
+@@ -33,12 +33,12 @@ craft-image-codecs = { workspace = true }
+ 
+ # The OS UI language for the first run (MIT OR Apache-2.0; the browser asks `navigator.language`).
  [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
++# The GPU reset recovery uses the shared process launcher.
++craft-update = { workspace = true }
+ # The pen force craft-tablet's adapter hands each frame (`viewport.rs`); the desktop app starts the adapter.
+ craft-tablet = { workspace = true }
  eframe = { workspace = true, features = ["default_fonts"] }
  sys-locale = "0.3"
 -# Help > Check for Updates and the check at start (updates_ui.rs).
@@ -99,7 +106,7 @@ index 1b37a85..2f67bc4 100644
  
  /// Draw the dock (viewport and panels) into `ui`
 diff --git a/crates/ui-egui/src/framework.rs b/crates/ui-egui/src/framework.rs
-index 3077a8f..e16df18 100644
+index fdaa64c..ab4dd96 100644
 --- a/crates/ui-egui/src/framework.rs
 +++ b/crates/ui-egui/src/framework.rs
 @@ -130,7 +130,7 @@ impl TextureCraftApp {
@@ -112,19 +119,19 @@ index 3077a8f..e16df18 100644
      }
  
 diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
-index 78bc582..76f8dc5 100644
+index ab4d9f5..19e8d37 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
-@@ -219,8 +219,6 @@ pub mod toast_action;
+@@ -222,8 +222,6 @@ pub mod toast_action;
  pub mod toolbar;
  pub mod ui_state_store;
  pub mod unavailable;
 -#[cfg(not(target_arch = "wasm32"))]
 -pub(crate) mod updates_ui;
+ mod user_activity;
  pub mod uv_paint_point;
  mod uv_tile_grid;
- mod uv_view_map;
-@@ -250,14 +248,6 @@ pub use running_bake::RunningBake;
+@@ -254,14 +252,6 @@ pub use running_bake::RunningBake;
  pub use state::UiState;
  pub use texturecraft_render::gpu_memory;
  
@@ -139,7 +146,7 @@ index 78bc582..76f8dc5 100644
  /// A texture set resize running on a worker thread (`Session::resize_task`).
  pub struct ResizeJob {
      pub progress: Arc<Progress>,
-@@ -445,9 +435,6 @@ pub struct TextureCraftApp {
+@@ -462,9 +452,6 @@ pub struct TextureCraftApp {
      /// The project the Resources Updater last checked on opening (see `resources_updater::follow_project`)
      #[cfg(not(target_arch = "wasm32"))]
      pub(crate) resources_project: Option<u64>,
@@ -149,7 +156,7 @@ index 78bc582..76f8dc5 100644
      /// Native file dialogs and their continuations (desktop only).
      #[cfg(not(target_arch = "wasm32"))]
      pub file_dialogs: file_dialogs::FileDialogs,
-@@ -614,8 +601,6 @@ impl TextureCraftApp {
+@@ -647,8 +634,6 @@ impl TextureCraftApp {
              #[cfg(not(target_arch = "wasm32"))]
              resources_project: None,
              #[cfg(not(target_arch = "wasm32"))]
@@ -158,7 +165,7 @@ index 78bc582..76f8dc5 100644
              file_dialogs: file_dialogs::FileDialogs::new(cc.egui_ctx.clone()),
              prompt_project_id: project_id,
              #[cfg(not(target_arch = "wasm32"))]
-@@ -1521,9 +1506,6 @@ impl eframe::App for TextureCraftApp {
+@@ -1585,9 +1570,6 @@ impl eframe::App for TextureCraftApp {
              web_files::sync_unsaved(self);
          }
          self.fonts.update(ctx, i18n::current().code, self.ui.windows.settings);
@@ -168,7 +175,7 @@ index 78bc582..76f8dc5 100644
          menus::shortcuts(self, ctx);
          #[cfg(not(target_arch = "wasm32"))]
          {
-@@ -1610,8 +1592,6 @@ impl eframe::App for TextureCraftApp {
+@@ -1683,8 +1665,6 @@ impl eframe::App for TextureCraftApp {
          // Finish after the dock and windows have requested their thumbnails
          self.layer_panel.end(&ctx, &self.session);
  
@@ -177,7 +184,7 @@ index 78bc582..76f8dc5 100644
          self.framework_dialogs.run(ui);
          toasts(self, &ctx);
          #[cfg(not(target_arch = "wasm32"))]
-@@ -1701,7 +1681,11 @@ fn default_cache_folder() -> std::path::PathBuf {
+@@ -1788,7 +1768,11 @@ fn default_cache_folder() -> std::path::PathBuf {
      if has_data_root() {
          data_dir().join("cache")
      } else {
@@ -191,7 +198,7 @@ index 78bc582..76f8dc5 100644
  }
  
 diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
-index d57eaca..1b1b951 100644
+index 72fbf58..a86afdf 100644
 --- a/crates/ui-egui/src/menus.rs
 +++ b/crates/ui-egui/src/menus.rs
 @@ -111,8 +111,6 @@ pub const CATALOG: &[Item] = &[
@@ -212,16 +219,25 @@ index d57eaca..1b1b951 100644
          "ui.help.discord" => ctx.open_url(egui::OpenUrl::new_tab("https://discord.gg/artcraft")),
          "ui.help.website" => ctx.open_url(egui::OpenUrl::new_tab("https://getartcraft.com/apps/texturecraft")),
          "ui.help.docs" => ctx.open_url(egui::OpenUrl::new_tab("https://github.com/storytold/texturecraft#readme")),
-@@ -416,7 +412,7 @@ fn menu_item(app: &mut TextureCraftApp, ctx: &egui::Context, ui: &mut egui::Ui,
- /// Keys pressed in a floating panel's own OS window run the shortcuts the main window's keys do.
+@@ -417,7 +413,7 @@ fn menu_item(app: &mut TextureCraftApp, ctx: &egui::Context, ui: &mut egui::Ui,
  #[cfg(not(target_arch = "wasm32"))]
- pub fn forwarded_shortcuts(app: &mut TextureCraftApp, ctx: &egui::Context, events: Vec<egui::Event>, held: Modifiers) {
+ pub fn forwarded_shortcuts(app: &mut TextureCraftApp, ctx: &egui::Context, mut events: Vec<egui::Event>, held: Modifiers) {
+     // Keys blocked now must not run later, once the modal or key capture has closed
+-    if events.is_empty() || crate::keymap::capturing(ctx) || crate::updates_ui::blocks_input(app) {
++    if events.is_empty() || crate::keymap::capturing(ctx) {
+         return;
+     }
+ 
+@@ -430,7 +426,7 @@ pub fn forwarded_shortcuts(app: &mut TextureCraftApp, ctx: &egui::Context, mut e
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+ pub(super) fn dispatch_forwarded_shortcuts(app: &mut TextureCraftApp, ctx: &egui::Context, events: Vec<egui::Event>, held: Modifiers) {
 -    if crate::keymap::capturing(ctx) || crate::updates_ui::blocks_input(app) {
 +    if crate::keymap::capturing(ctx) {
          return;
      }
  
-@@ -469,9 +465,6 @@ pub fn shortcuts(app: &mut TextureCraftApp, ctx: &egui::Context) {
+@@ -483,9 +479,6 @@ pub fn shortcuts(app: &mut TextureCraftApp, ctx: &egui::Context) {
      }
  
      #[cfg(not(target_arch = "wasm32"))]
@@ -231,11 +247,23 @@ index d57eaca..1b1b951 100644
  
      // Route unhandled window actions back through the shortcuts and Path tool
      for (key, taken) in [(Key::Escape, crate::framework::take_window_cancel(ctx)), (Key::Enter, crate::framework::take_window_submit(ctx))] {
+diff --git a/crates/ui-egui/src/parity.rs b/crates/ui-egui/src/parity.rs
+index c452c97..b338bdf 100644
+--- a/crates/ui-egui/src/parity.rs
++++ b/crates/ui-egui/src/parity.rs
+@@ -35,7 +35,6 @@ pub const HEADLESS: &[(&str, &str, &str, &str)] = &[
+     ("ui.help.docs", "no", "os", "opens a web page in the browser"),
+     ("ui.help.discord", "no", "os", "opens a web page in the browser"),
+     ("ui.help.bug", "no", "os", "opens a web page in the browser"),
+-    ("ui.help.checkForUpdates", "no", "os", "an online update check"),
+     ("ui.help.shortcuts", "no", "window", "a desktop window"),
+     ("ui.help.showLog", "no", "window", "a desktop window"),
+     ("ui.help.exportLog", "no", "window", "saves the desktop app's log"),
 diff --git a/crates/ui-egui/src/viewport.rs b/crates/ui-egui/src/viewport.rs
-index d54ffea..934da4e 100644
+index fd7202e..5a43d39 100644
 --- a/crates/ui-egui/src/viewport.rs
 +++ b/crates/ui-egui/src/viewport.rs
-@@ -1176,7 +1176,7 @@ fn view_3d(app: &mut TextureCraftApp, ui: &mut Ui, rect: Rect, sync: &mut Pendin
+@@ -1246,7 +1246,7 @@ fn view_3d(app: &mut TextureCraftApp, ui: &mut Ui, rect: Rect, sync: &mut Pendin
  
      let set_hover = app
          .hovered_texture_set
@@ -244,7 +272,7 @@ index d54ffea..934da4e 100644
          .map(|(_, texture_set)| set_highlight(ui, texture_set));
      let frame = Frame {
          view_id: crate::viewport::VIEW_3D,
-@@ -1361,9 +1361,6 @@ const PATH_SCREEN_STEP: f32 = 3.0;
+@@ -1435,9 +1435,6 @@ const PATH_SCREEN_STEP: f32 = 3.0;
  /// Path tool keys: Enter applies the path, Backspace removes the selected (or last) point; Esc is a global shortcut
  fn path_keys(app: &mut TextureCraftApp, ui: &Ui) {
      #[cfg(not(target_arch = "wasm32"))]

@@ -1,8 +1,8 @@
 diff --git a/apps/wordcraft/Cargo.toml b/apps/wordcraft/Cargo.toml
-index 51de73f..c6cf4d2 100644
+index efd8163..bf39812 100644
 --- a/apps/wordcraft/Cargo.toml
 +++ b/apps/wordcraft/Cargo.toml
-@@ -75,9 +75,6 @@ x11-dl = "2.21"
+@@ -77,9 +77,6 @@ x11-dl = "2.21"
  xkbcommon-dl = { version = "0.4.2", features = ["x11"] }
  
  [target.'cfg(windows)'.dependencies]
@@ -13,7 +13,7 @@ index 51de73f..c6cf4d2 100644
  # button instead of sharing the stable app's (#16335's rule for the suite).
  winsafe = { version = "=0.0.29", default-features = false, features = ["user", "shell"] }
 diff --git a/apps/wordcraft/src/main.rs b/apps/wordcraft/src/main.rs
-index e9f87e6..bd706dd 100644
+index 9aa419c..32ccf3f 100644
 --- a/apps/wordcraft/src/main.rs
 +++ b/apps/wordcraft/src/main.rs
 @@ -12,8 +12,6 @@
@@ -25,9 +25,9 @@ index e9f87e6..bd706dd 100644
  #[cfg(test)]
  mod build_channel;
  mod build_flavor;
-@@ -121,9 +119,6 @@ impl App {
-         if let Some(control) = self.control.take() {
-             control.shut_down();
+@@ -163,9 +161,6 @@ impl App {
+         if let Some(file) = self.control.take() {
+             file.remove();
          }
 -        if !launch_profile::current().is_nightly() {
 -            self.app.start_pending_update();
@@ -35,7 +35,7 @@ index e9f87e6..bd706dd 100644
          if let Some(exit) = self.exit.take() {
              exit();
          }
-@@ -530,23 +525,6 @@ fn main() -> eframe::Result {
+@@ -644,23 +639,6 @@ fn main() -> eframe::Result {
          std::process::exit(code);
      }
      let Some(arguments) = prepare_launch() else { return Ok(()) };
@@ -59,7 +59,7 @@ index e9f87e6..bd706dd 100644
      // Before any thread or logger starts: re-exec on Linux glibc with MALLOC_TRIM_THRESHOLD_
      // fixed so large freed document/render buffers return to the OS.
      wordcraft_engine::malloc_tuning::apply();
-@@ -554,10 +532,6 @@ fn main() -> eframe::Result {
+@@ -668,10 +646,6 @@ fn main() -> eframe::Result {
      // folder) and every start-up warning are recorded.
      let logger = logs::install(LogNames::new("wordcraft"));
      crash::install("WordCraft", env!("CARGO_PKG_VERSION"), None);
@@ -70,7 +70,7 @@ index e9f87e6..bd706dd 100644
      let mut flags = ControlOptions::default();
      let mut sample = false;
      let (args, other_files) = text_args(arguments);
-@@ -824,16 +798,6 @@ fn main() -> eframe::Result {
+@@ -946,16 +920,6 @@ fn main() -> eframe::Result {
          if std::env::var("WORDCRAFT_FILE_DIALOG").is_ok_and(|v| v.trim().eq_ignore_ascii_case("builtin")) {
              app = app.with_fallback_chooser(true);
          }
@@ -98,10 +98,10 @@ index a412732..fe5bbff 100644
  mod help;
  #[cfg(target_os = "linux")]
 diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
-index 406eb8a..b13aab7 100644
+index 3ba57f4..e33f64c 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
-@@ -50,8 +50,8 @@ zbus = "=5.19.0"
+@@ -51,8 +51,8 @@ zbus = "=5.19.0"
  # Comment times in the user's own time zone (`local_time.rs`); the web app asks the browser.
  [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
  chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
@@ -113,19 +113,19 @@ index 406eb8a..b13aab7 100644
  [target.'cfg(target_arch = "wasm32")'.dependencies]
  # The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32).
 diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
-index e008825..2be5899 100644
+index 498beb9..ad168c1 100644
 --- a/crates/ui-egui/src/app.rs
 +++ b/crates/ui-egui/src/app.rs
 @@ -3,7 +3,7 @@ use super::state::{AutoSaveBlock, PromptSave, keeps_everything};
  use super::{
      DEFAULT_TAB, MAX_DICTIONARY, MAX_RECENT, SaveInFlight, Session, Status, Value, WordApp, applied_font, canvas, chrome, crop, dialogs, documents,
-     file_dialogs, i18n, json, panes, paste_picture, printing, push_recent_font, read_aloud, recent_fonts_from, ribbon, system_clipboard, table_pen,
--    theme, updates_ui, window_ui, windows, zotero,
-+    theme, window_ui, windows, zotero,
+     file_dialogs, i18n, json, panes, printing, push_recent_font, read_aloud, recent_fonts_from, ribbon, system_clipboard, table_pen, theme,
+-    updates_ui, window_ui, windows, zotero,
++    window_ui, windows, zotero,
  };
  use craft::platform::clock::monotonic_ms;
  use craft::theme::ComponentSet;
-@@ -113,7 +113,6 @@ impl WordApp {
+@@ -115,7 +115,6 @@ impl WordApp {
              printing: Default::default(),
              print_feedback_seen: None,
              print_gen: 0,
@@ -133,7 +133,7 @@ index e008825..2be5899 100644
              font_notice_seen: Vec::new(),
              font_notices: false,
              packs_rt: Default::default(),
-@@ -333,7 +332,6 @@ impl WordApp {
+@@ -355,7 +354,6 @@ impl WordApp {
              theme::set_dark_text_curve(ctx);
              self.ctx = Some(ctx.clone());
          }
@@ -142,10 +142,10 @@ index e008825..2be5899 100644
          // PDFs and prints show a page reference or a REF to a missing bookmark in the
          // interface's language, as Word prints them in its own.
 diff --git a/crates/ui-egui/src/app/commands.rs b/crates/ui-egui/src/app/commands.rs
-index 29c3645..e888135 100644
+index b882e80..e6ceb85 100644
 --- a/crates/ui-egui/src/app/commands.rs
 +++ b/crates/ui-egui/src/app/commands.rs
-@@ -630,10 +630,6 @@ impl WordApp {
+@@ -711,10 +711,6 @@ impl WordApp {
      pub(crate) fn ui_command(&mut self, id: &str, p: &Value) -> Option<Result<Value, String>> {
          let s = |k: &str| p.get(k).and_then(Value::as_str);
          Some(Ok(match id {
@@ -156,7 +156,7 @@ index 29c3645..e888135 100644
              "ui.tab" => {
                  let tab = s("tab").unwrap_or("Home").to_string();
                  if tab == "File" {
-@@ -1336,7 +1332,6 @@ pub(crate) fn works_without_document(id: &str) -> bool {
+@@ -1434,7 +1430,6 @@ pub(crate) fn works_without_document(id: &str) -> bool {
              | "ui.statusCount"
              | "ui.scrollSpeed"
              | "ui.touchpadScrollSpeed"
@@ -165,7 +165,7 @@ index 29c3645..e888135 100644
  }
  
 diff --git a/crates/ui-egui/src/app/frame.rs b/crates/ui-egui/src/app/frame.rs
-index 57dc7aa..905c8e8 100644
+index 0242d08..c66d877 100644
 --- a/crates/ui-egui/src/app/frame.rs
 +++ b/crates/ui-egui/src/app/frame.rs
 @@ -1,4 +1,4 @@
@@ -174,7 +174,7 @@ index 57dc7aa..905c8e8 100644
  use craft::platform::clock::monotonic_ms;
  use craft::theme::variant::Tone;
  use craft::ui::bars::StatusMessage;
-@@ -163,8 +163,6 @@ impl WordApp {
+@@ -207,8 +207,6 @@ impl WordApp {
          let moved = |app: &WordApp| app.windows.shown() != window;
          crate::font_download::tick(self);
          zotero::show_question(self);
@@ -184,10 +184,21 @@ index 57dc7aa..905c8e8 100644
          let had_dialogs = !self.dialog_host.is_empty();
          self.dialog_host.run(ui);
 diff --git a/crates/ui-egui/src/i18n/audit.rs b/crates/ui-egui/src/i18n/audit.rs
-index d6a897d..6bf5fae 100644
+index 304f664..166be30 100644
 --- a/crates/ui-egui/src/i18n/audit.rs
 +++ b/crates/ui-egui/src/i18n/audit.rs
-@@ -376,12 +376,11 @@ fn egui_debug_warnings_are_not_interface_text() {
+@@ -166,10 +166,6 @@ fn fresh_app(ctx: &egui::Context) -> WordApp {
+     // Read Aloud holds each sentence instead of starting the system's speech engine: no sound on
+     // machines that have one, and no worker thread failing at its own pace on machines that don't.
+     app.session.read_aloud.backend = wordcraft_engine::speech::Backend::Hold;
+-    // Help › Check for Updates answers "up to date" instead of asking GitHub, whose rate limit
+-    // would otherwise put the updater's error text on screen.
+-    #[cfg(not(target_arch = "wasm32"))]
+-    app.stub_update_check();
+     // Fonts install over the first frames.
+     for _ in 0..2 {
+         frame(ctx, &mut app);
+@@ -376,12 +372,11 @@ fn egui_debug_warnings_are_not_interface_text() {
      assert!(drawn.is_empty(), "the audit reads no egui debug text: {drawn:?}");
  }
  
@@ -202,7 +213,7 @@ index d6a897d..6bf5fae 100644
      let none = std::collections::HashSet::new();
      let exempt = Exempt::new(&app, &none);
      let now = wordcraft_engine::cmd::now_unix();
-@@ -396,21 +395,6 @@ fn runtime_data_is_exempt_and_wording_is_not() {
+@@ -396,21 +391,6 @@ fn runtime_data_is_exempt_and_wording_is_not() {
      assert!(!exempt.allows(&app, "Performance warnings should be translated"));
      assert!(!exempt.allows(&app, "See https://example.com now"), "a sentence with a link is not a link");
      assert!(!exempt.allows(&app, "11/22/1999 5:28:50 PM"), "a time before the audit began is not the preview");
@@ -225,7 +236,7 @@ index d6a897d..6bf5fae 100644
  
  /// Fails on interface text drawn without going through the catalog, listed per UI state, and
 diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
-index f905f3f..c95f248 100644
+index 856fcab..4a915fb 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
 @@ -5,17 +5,7 @@
@@ -247,7 +258,7 @@ index f905f3f..c95f248 100644
  pub const APP: craft::host::AppInfo = craft::host::AppInfo { id: "wordcraft", name: "WordCraft", version: env!("CARGO_PKG_VERSION") };
  
  /// An English UI string in the current interface language ([`i18n::t`]).
-@@ -77,7 +67,6 @@ pub mod table_pen;
+@@ -78,7 +68,6 @@ pub mod table_pen;
  pub mod table_resize;
  pub mod theme;
  mod undo_marks;
@@ -255,7 +266,7 @@ index f905f3f..c95f248 100644
  pub mod widgets;
  pub mod window_geometry;
  mod window_ui;
-@@ -440,8 +429,6 @@ pub struct WordApp {
+@@ -453,8 +442,6 @@ pub struct WordApp {
      /// Focus (#1678): the ribbon is dropped down from the Focus bar, over the page. The shell
      /// owns the flag while it draws; the app reads it back after each pass.
      pub(crate) ribbon_dropped: bool,
@@ -265,7 +276,7 @@ index f905f3f..c95f248 100644
      /// ([`font_download::tick`]), in every window.
      pub(crate) font_notice_seen: Vec<u64>,
 diff --git a/crates/ui-egui/src/ribbon/review.rs b/crates/ui-egui/src/ribbon/review.rs
-index d849193..a630de2 100644
+index 7402e25..f943b25 100644
 --- a/crates/ui-egui/src/ribbon/review.rs
 +++ b/crates/ui-egui/src/ribbon/review.rs
 @@ -234,11 +234,6 @@ pub(super) fn help(row: &mut RibbonRow<'_>, _app: &mut WordApp) {
@@ -281,13 +292,13 @@ index d849193..a630de2 100644
              .label(tl!("Community\nDiscord").to_string())
              .icon(IconId::new("discord"))
 diff --git a/crates/ui-egui/src/window_ui.rs b/crates/ui-egui/src/window_ui.rs
-index 3867ba5..390502c 100644
+index 8cd1b7b..77e8cc0 100644
 --- a/crates/ui-egui/src/window_ui.rs
 +++ b/crates/ui-egui/src/window_ui.rs
-@@ -156,7 +156,6 @@ impl WordApp {
-             print_feedback_seen: _,
-             print_gen: _,
+@@ -162,7 +162,6 @@ impl WordApp {
              font_generation: _,
+             #[cfg(test)]
+                 font_catalog: _,
 -            updates_rt: _,
              font_notice_seen: _,
              font_notices: _,

@@ -1,15 +1,17 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 77b98ed..a54980a 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -108,8 +108,6 @@
+@@ -108,8 +108,6 @@ egui = { version = "0.37", features = ["default_fonts", "monochrome_emoji_fonts"
  egui_extras = { version = "0.37", default-features = false }
  eframe = { version = "0.37", default-features = false }
  egui_kittest = "0.37"
 -# craft-update: app-specific pretend versions apply to startup and manual checks.
 -craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "a4db799563c9ccd7217e1731ec34c58f6ba57248", features = ["ui"] }
  rfd = "0.17"
-
+ 
  [workspace.lints.rust]
-@@ -174,7 +172,7 @@
+@@ -174,7 +172,7 @@ winit = { git = "https://github.com/storytold/winit.git", rev = "a517b3846ee8457
  # so egui, eframe and the craft crates resolve to one feature set and build once per target dir.
  [workspace.metadata.cl]
  selection = ["filmcraft", "filmcraft-audio-dsp", "filmcraft-automation", "filmcraft-bitstream", "filmcraft-captions", "filmcraft-cfb", "filmcraft-cli", "filmcraft-codecs", "filmcraft-color", "filmcraft-dng", "filmcraft-edit", "filmcraft-engine", "filmcraft-export", "filmcraft-format", "filmcraft-frame", "filmcraft-geom", "filmcraft-golden", "filmcraft-gpu", "filmcraft-interchange", "filmcraft-isobmff", "filmcraft-matroska", "filmcraft-media", "filmcraft-platform", "filmcraft-project", "filmcraft-render", "filmcraft-scopes", "filmcraft-speech", "filmcraft-testkit", "filmcraft-text", "filmcraft-time", "filmcraft-tts", "filmcraft-tts-text", "filmcraft-ui-egui", "filmcraft-web"]
@@ -18,19 +20,23 @@
  # Build scripts track these (the app's Windows resources, the fonts directory): a value in one command and
  # not the next rebuilds everything above them.
  unset_env = ["FILMCRAFT_REQUIRE_WINRES", "CRAFT_FONTS_REQUIRED"]
+diff --git a/apps/filmcraft/Cargo.toml b/apps/filmcraft/Cargo.toml
+index f447f77..361f26d 100644
 --- a/apps/filmcraft/Cargo.toml
 +++ b/apps/filmcraft/Cargo.toml
-@@ -72,7 +72,6 @@
+@@ -72,7 +72,6 @@ zbus = "5.19"
  winresource = "0.1"
-
+ 
  [target.'cfg(windows)'.dependencies]
 -craft-update = { workspace = true }
  # graphics/probe.rs: the display drivers' names and versions, so a driver update tests the
  # graphics start again (MIT).
  winreg = "0.55"
+diff --git a/apps/filmcraft/src/main.rs b/apps/filmcraft/src/main.rs
+index 0ada7b1..1ca0b33 100644
 --- a/apps/filmcraft/src/main.rs
 +++ b/apps/filmcraft/src/main.rs
-@@ -207,12 +207,6 @@
+@@ -207,12 +207,6 @@ fn runnable_argv(internal: bool, argv: Vec<std::ffi::OsString>, launch: &launch_
  fn main() -> eframe::Result {
      let Some(arguments) = prepare_launch() else { return Ok(()) };
      let nightly = launch_profile::current().is_nightly();
@@ -43,7 +49,7 @@
      // Windows: the graphics test start (graphics/probe.rs) is this program started with
      // `--test-graphics-start <mode>`. It creates the device the window would, then exits.
      let args: Vec<std::ffi::OsString> = arguments.clone();
-@@ -564,10 +558,7 @@
+@@ -564,10 +558,7 @@ fn app_creator(
              }
          }
          let mut app = FilmcraftApp::new(session);
@@ -54,32 +60,20 @@
              if health.previous_unclean || health.warning {
                  let message = if health.previous_unclean {
                      "The previous FilmCraft Nightly session did not finish normally. You can report a problem from About. No diagnostics have been sent."
+diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
+index 685f2fa..5943185 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
-@@ -72,4 +72,3 @@
+@@ -72,4 +72,3 @@ serde_json = { workspace = true }
  toml = "1"
-
+ 
  [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 -craft-update = { workspace = true }
---- a/crates/ui-egui/src/app/frame.rs
-+++ b/crates/ui-egui/src/app/frame.rs
-@@ -1,4 +1,4 @@
--use super::{FilmcraftApp, Tick, Tokens, crash, header, i18n, panels, state, updates_ui, widgets};
-+use super::{FilmcraftApp, Tick, Tokens, crash, header, i18n, panels, state, widgets};
-
- impl FilmcraftApp {
-     // ---------------------------------------------------------------- frame
-@@ -75,7 +75,6 @@
-         self.pending_timeline_drop = None;
-         panels::dialogs::show(self, &ctx);
-         panels::file_dialogs::show_overwrite(self, &ctx);
--        updates_ui::show(self, ui);
-         if !self.ui.show_status_bar {
-             return;
-         }
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index a50ce74..6119988 100644
 --- a/crates/ui-egui/src/app.rs
 +++ b/crates/ui-egui/src/app.rs
-@@ -44,7 +44,6 @@
+@@ -44,7 +44,6 @@ impl FilmcraftApp {
              hooks: HostHooks::default(),
              // Unsaved changes left by a session that died are offered first thing.
              dialog: recovery.then_some(Dialog::Recovery),
@@ -87,7 +81,7 @@
              file_dialogs: Default::default(),
              native_dialog: None,
              overwrite_prompt: None,
-@@ -281,7 +280,6 @@
+@@ -281,7 +280,6 @@ impl FilmcraftApp {
          // a frame server rebuilt by sync_pool (another project opened) gets its wake-up now: no
          // poll asks for the next frame, so its finished frames would wait for the mouse (#2438 review)
          self.frames.set_context(ctx);
@@ -95,7 +89,7 @@
          #[cfg(not(target_arch = "wasm32"))]
          self.tick_media_refresh(ctx, now);
      }
-@@ -531,7 +529,6 @@
+@@ -531,7 +529,6 @@ impl eframe::App for FilmcraftApp {
          // removes its journal, one with unsaved changes keeps it for the next launch.
          self.session.shutdown();
          // An update waiting for the exit starts its install helper now.
@@ -103,13 +97,32 @@
          // The one path macOS has: its quit ends the process after this, before `run_native`
          // returns, so the Nightly session record is finished here (and once, everywhere else).
          crate::exit_hook::run_once();
+diff --git a/crates/ui-egui/src/app/frame.rs b/crates/ui-egui/src/app/frame.rs
+index fddf464..43f521c 100644
+--- a/crates/ui-egui/src/app/frame.rs
++++ b/crates/ui-egui/src/app/frame.rs
+@@ -1,4 +1,4 @@
+-use super::{FilmcraftApp, Tick, Tokens, crash, header, i18n, panels, state, updates_ui, widgets};
++use super::{FilmcraftApp, Tick, Tokens, crash, header, i18n, panels, state, widgets};
+ 
+ impl FilmcraftApp {
+     // ---------------------------------------------------------------- frame
+@@ -75,7 +75,6 @@ impl FilmcraftApp {
+         self.pending_timeline_drop = None;
+         panels::dialogs::show(self, &ctx);
+         panels::file_dialogs::show_overwrite(self, &ctx);
+-        updates_ui::show(self, ui);
+         if !self.ui.show_status_bar {
+             return;
+         }
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index e6424ba..b51a57a 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
-@@ -5,15 +5,6 @@
- //! control-channel handlers. Swap it for another toolkit without touching the engine.
-
+@@ -6,15 +6,6 @@
+ 
  #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
--
+ 
 -/// FilmCraft as craft-update knows it, with its 128 px icon and accent colour: the update
 -/// prompt shows both, and an AppImage's menu entry gets the icon.
 -#[cfg(not(target_arch = "wasm32"))]
@@ -118,18 +131,19 @@
 -    accent: Some([0x8b, 0x5c, 0xf6]),
 -    ..craft_update::suite::FILMCRAFT
 -};
-
+-
  /// A literal UI string in the language the interface is drawn in (`i18n::t`). Only literals: the
  /// i18n tests read every `tl!` literal in the crate and require a Spanish translation for it.
-@@ -78,7 +69,6 @@
+ macro_rules! tl {
+@@ -78,7 +69,6 @@ pub mod source_playback;
  pub mod state;
  pub mod theme;
  mod theme_favorites;
 -pub mod updates_ui;
  pub mod widgets;
-
+ 
  use std::collections::{HashMap, VecDeque};
-@@ -230,7 +220,6 @@
+@@ -230,7 +220,6 @@ pub struct FilmcraftApp {
      pub scrub: scrub::ScrubAudio,
      pub hooks: HostHooks,
      pub dialog: Option<Dialog>,
@@ -137,9 +151,11 @@
      pub file_dialogs: panels::file_dialogs::FileDialogState,
      /// The native file dialog the host is showing ([`Self::pick`]).
      native_dialog: Option<native_dialogs::PendingDialog>,
+diff --git a/crates/ui-egui/src/links.rs b/crates/ui-egui/src/links.rs
+index efab6f6..a64324e 100644
 --- a/crates/ui-egui/src/links.rs
 +++ b/crates/ui-egui/src/links.rs
-@@ -50,7 +50,6 @@
+@@ -50,7 +50,6 @@ pub fn menu_hint(command: &str) -> Option<String> {
              "help.revealLogFiles" => tl!("Saves this session's log and shows it in your file manager."),
              "help.systemCompatibilityReport" => tl!("Shows a report on this computer."),
              "app.about" => tl!("Shows the version, community links and credits in a FilmCraft window."),
@@ -147,9 +163,11 @@
              _ => return None,
          }
          .to_string(),
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index a365fb6..150efac 100644
 --- a/crates/ui-egui/src/menus.rs
 +++ b/crates/ui-egui/src/menus.rs
-@@ -167,7 +167,6 @@
+@@ -167,7 +167,6 @@ pub const UI_COMMANDS: &[UiCommand] = &[
      uic!("help.reportIssue", "Report an Issue…", ["Help"], None),
      uic!("help.revealLogFiles", "Reveal Log Files…", ["Help"], None),
      uic!("help.systemCompatibilityReport", "System Compatibility Report…", ["Help"], None),
@@ -157,14 +175,14 @@
      uic!("app.about", "About FilmCraft", ["Help"], None),
      uic!("app.keyboardShortcuts", "Keyboard Shortcuts…", ["Edit"], Some("Cmd+Alt+K")),
      uic!("app.settings.general", "General…", ["Edit", "Preferences"], Some("Cmd+,")),
-@@ -623,10 +622,6 @@
-         "mode.export" => {
+@@ -624,10 +623,6 @@ pub fn invoke_command(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, mut
              app.set_mode(Mode::Export);
              return Ok(Value::Null);
--        }
+         }
 -        "app.checkForUpdates" => {
 -            let _ = crate::updates_ui::check(app);
 -            return Ok(serde_json::Value::Null);
-         }
+-        }
          "app.about" => {
              app.dialog = Some(crate::Dialog::About);
+             return Ok(Value::Null);
